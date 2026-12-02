@@ -8,6 +8,7 @@ import { useStaff } from '../../lib/staff';
 import { ROLE_LABELS } from '@uniitalia/shared';
 import { confirmAction, notify } from '../../lib/links';
 import { CabinetLinks } from '../../components/CabinetLinks';
+import { ChangePassword } from '../../components/ChangePassword';
 import { Button, EmptyState, FormField, LoadingState, Notice, Section, ui } from '../../components/ui';
 import { colors, spacing } from '../../theme';
 import { t } from '../../i18n';
@@ -150,6 +151,7 @@ export default function ProfileScreen() {
           </Section>
           <Section title="Аккаунт">
             <View style={{ gap: spacing.sm }}>
+              <ChangePassword />
               <Button title={s.profile.exportData} variant="outline" icon="download-outline" onPress={doExport} />
               <Button title={s.profile.logout} variant="outline" icon="log-out-outline" onPress={() => auth.signOut()} />
               <Button title={s.profile.deleteAccount} variant="danger" icon="trash-outline" onPress={doDelete} />

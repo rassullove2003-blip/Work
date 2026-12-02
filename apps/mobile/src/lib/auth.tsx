@@ -24,6 +24,8 @@ interface AuthState {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ needsConfirmation: boolean }>;
   resetPassword: (email: string) => Promise<void>;
+  /** Смена пароля в аккаунте, в который уже вошли. */
+  changePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   loadProfile: () => Promise<StudentProfile | null>;
@@ -86,6 +88,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       async resetPassword(email) {
         const { error } = await requireClient().auth.resetPasswordForEmail(email);
+        if (error) throw new Error(authErrorRu(error.message));
+      },
+      async changePassword(password) {
+        const { error } = await requireClient().auth.updateUser({ password });
         if (error) throw new Error(authErrorRu(error.message));
       },
       async signOut() {
