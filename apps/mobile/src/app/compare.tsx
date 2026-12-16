@@ -107,7 +107,7 @@ export default function CompareScreen() {
           </ScrollView>
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md, marginTop: spacing.lg }}>
             {columns.length < MAX_COMPARE ? <Button title="Добавить вуз" icon="add" variant="outline" onPress={addMore} /> : null}
-            <Notice text="Данные из каталога UniItalia. Стоимость часто — первый взнос или сбор, а не полная цена: смотрите пояснения на странице программы и сверяйте с официальным сайтом вуза." />
+            <Notice text="Данные из каталога UNIGO. Стоимость часто — первый взнос или сбор, а не полная цена: смотрите пояснения на странице программы и сверяйте с официальным сайтом вуза." />
           </View>
         </ScrollView>
       )}

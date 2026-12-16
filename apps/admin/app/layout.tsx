@@ -4,7 +4,7 @@ import { AdminShell } from '@/components/AdminShell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'UniItalia — админ-панель',
+  title: 'UNIGO — админ-панель',
   robots: { index: false, follow: false },
 };
 

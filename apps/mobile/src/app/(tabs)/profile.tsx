@@ -93,7 +93,7 @@ export default function ProfileScreen() {
   const doExport = async () => {
     try {
       const data = await auth.exportData();
-      await Share.share({ message: JSON.stringify(data, null, 2), title: 'UniItalia — мои данные' });
+      await Share.share({ message: JSON.stringify(data, null, 2), title: 'UNIGO — мои данные' });
     } catch (e) {
       notify((e as Error).message);
     }

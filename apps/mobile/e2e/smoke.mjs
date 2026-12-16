@@ -39,7 +39,9 @@ const text = (s) => page.getByText(s, { exact: false }).locator('visible=true').
 
 await step('Главная открывается на русском', async () => {
   await page.goto(base);
-  await text('Твоё будущее начинается в Италии').waitFor({ timeout: 20000 });
+  await text('Европа ближе, чем ты думаешь.').waitFor({ timeout: 20000 });
+  await text('Куда поступаем?').waitFor();
+  await text('Уровень образования').waitFor();
   await text('Популярные университеты').waitFor();
   await text('Пока нет подтверждённых дедлайнов').waitFor();
   await shot('01-home');

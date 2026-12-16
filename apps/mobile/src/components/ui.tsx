@@ -14,22 +14,23 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { VerificationMeta } from '@uniitalia/shared';
-import { colors, font, HIT, radius, spacing } from '../theme';
+import { colors, font, fonts, HIT, radius, shadow, spacing } from '../theme';
 import { t } from '../i18n';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /* ------------------------------------------------------------------ Logo -- */
-export function Logo({ size = 36, onPrimary = false }: { size?: number; onPrimary?: boolean }) {
+/** Логотип UNIGO: тёмный знак «U» и надпись UNI / GO. */
+export function Logo({ size = 40, onPrimary = false }: { size?: number; onPrimary?: boolean }) {
   return (
-    <View style={styles.logoRow} accessible accessibilityLabel="UniItalia">
-      <View style={[styles.logoMark, { width: size, height: size, borderRadius: size * 0.3 }, onPrimary && { backgroundColor: colors.text }]}>
-        <Text style={[styles.logoLetter, { fontSize: size * 0.5 }]}>U</Text>
-        <View style={[styles.logoDot, { width: size * 0.22, height: size * 0.22, borderRadius: size }]} />
+    <View style={styles.logoRow} accessible accessibilityLabel="UNIGO">
+      <View style={[styles.logoMark, { width: size, height: size, borderRadius: size * 0.28 }, onPrimary && { backgroundColor: '#FFFFFF' }]}>
+        <Text style={[styles.logoLetter, { fontSize: size * 0.48 }, onPrimary && { color: colors.navy }]}>U</Text>
       </View>
-      <Text style={styles.logoText}>
-        Uni<Text style={{ color: onPrimary ? '#FFFFFF' : colors.primary }}>Italia</Text>
-      </Text>
+      <View>
+        <Text style={[styles.logoUni, { fontSize: size * 0.56, lineHeight: size * 0.6 }, onPrimary && { color: '#FFFFFF' }]}>UNI</Text>
+        <Text style={[styles.logoGo, { fontSize: size * 0.42, lineHeight: size * 0.46 }]}>GO</Text>
+      </View>
     </View>
   );
 }
@@ -55,7 +56,7 @@ export function ScreenHeader({
           accessibilityLabel={t().common.back}
           hitSlop={8}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.secondary} />
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
       ) : (
         <View style={styles.headerSpacer} />
@@ -117,11 +118,14 @@ export function Button({
 }
 
 const buttonVariants = {
-  primary: { bg: colors.secondary, fg: '#FFFFFF', border: colors.secondary },
-  secondary: { bg: colors.success, fg: '#FFFFFF', border: colors.success },
-  outline: { bg: 'transparent', fg: colors.secondary, border: colors.secondary },
-  ghost: { bg: 'transparent', fg: colors.secondary, border: 'transparent' },
-  danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
+  /** Главное действие — Deep Navy. */
+  primary: { bg: colors.navy, fg: '#FFFFFF', border: colors.navy },
+  /** Активное/второстепенное — мягкий бирюзовый. */
+  secondary: { bg: colors.primarySoft, fg: colors.primaryDark, border: colors.primarySoft },
+  /** Нейтральное — белое с тонкой рамкой. */
+  outline: { bg: colors.background, fg: colors.text, border: colors.border },
+  ghost: { bg: 'transparent', fg: colors.primaryDark, border: 'transparent' },
+  danger: { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerSoft },
 };
 
 /* ----------------------------------------------------------- FilterChip -- */
@@ -149,7 +153,7 @@ export function FilterChip({
       accessibilityLabel={onRemove ? `${label}, убрать фильтр` : label}
       style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && { opacity: 0.8 }]}
     >
-      {icon && <Ionicons name={icon} size={16} color={selected ? '#FFFFFF' : colors.text} />}
+      {icon && <Ionicons name={icon} size={16} color={selected ? '#FFFFFF' : colors.primaryDark} />}
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
       {onRemove && <Ionicons name="close" size={16} color={selected ? '#FFFFFF' : colors.text} />}
     </Pressable>
@@ -171,7 +175,7 @@ export function EmptyState({
   return (
     <View style={styles.empty} accessible accessibilityLabel={`${title}. ${text ?? ''}`}>
       <View style={styles.emptyIcon}>
-        <Ionicons name={icon} size={28} color={colors.primaryDark} />
+        <Ionicons name={icon} size={26} color={colors.primaryDark} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
@@ -183,7 +187,7 @@ export function EmptyState({
 export function LoadingState() {
   return (
     <View style={styles.center} accessibilityLabel={t().common.loading}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <ActivityIndicator size="large" color={colors.primaryDark} />
       <Text style={[styles.emptyText, { marginTop: spacing.md }]}>{t().common.loading}</Text>
     </View>
   );
@@ -219,8 +223,8 @@ export function DeadlineBadge({ date, verified }: { date: string | null; verifie
   const urgent = days >= 0 && days <= 14;
   return (
     <View style={[styles.badge, { backgroundColor: urgent ? colors.warningSoft : colors.successSoft }]}>
-      <Ionicons name="calendar" size={14} color={urgent ? '#9A6700' : '#00805F'} />
-      <Text style={[styles.badgeText, { color: urgent ? '#9A6700' : '#00805F' }]}>
+      <Ionicons name="calendar" size={14} color={urgent ? colors.warningText : colors.successText} />
+      <Text style={[styles.badgeText, { color: urgent ? colors.warningText : colors.successText }]}>
         до {d.toLocaleDateString('ru-RU')}
         {verified ? '' : ' · не проверено'}
       </Text>
@@ -233,10 +237,10 @@ export function VerificationBadge({ meta, compact = false }: { meta: Verificatio
   const s = meta.verification_status;
   const palette =
     s === 'verified'
-      ? { bg: colors.successSoft, fg: '#00805F', icon: 'checkmark-circle' as IconName }
+      ? { bg: colors.successSoft, fg: colors.successText, icon: 'checkmark-circle' as IconName }
       : s === 'outdated'
         ? { bg: colors.dangerSoft, fg: colors.danger, icon: 'alert-circle' as IconName }
-        : { bg: colors.warningSoft, fg: '#9A6700', icon: 'time-outline' as IconName };
+        : { bg: colors.warningSoft, fg: colors.warningText, icon: 'time-outline' as IconName };
   return (
     <View style={[styles.badge, { backgroundColor: palette.bg }]}>
       <Ionicons name={palette.icon} size={14} color={palette.fg} />
@@ -311,10 +315,10 @@ export function InfoRow({ label, value, muted }: { label: string; value: string;
 
 export function Notice({ text, tone = 'info', icon }: { text: string; tone?: 'info' | 'warning'; icon?: IconName }) {
   const bg = tone === 'warning' ? colors.warningSoft : colors.primarySoft;
-  const fg = tone === 'warning' ? '#7A5200' : '#005F70';
+  const fg = tone === 'warning' ? colors.warningText : colors.primaryDark;
   return (
     <View style={[styles.notice, { backgroundColor: bg }]} accessibilityRole="text">
-      <Ionicons name={icon ?? (tone === 'warning' ? 'information-circle' : 'sparkles-outline')} size={18} color={fg} />
+      <Ionicons name={icon ?? (tone === 'warning' ? 'information-circle-outline' : 'information-circle-outline')} size={18} color={fg} />
       <Text style={[styles.noticeText, { color: fg }]}>{text}</Text>
     </View>
   );
@@ -325,7 +329,7 @@ export function SearchInput(props: TextInputProps & { onClear?: () => void }) {
   const { onClear, value, style, ...rest } = props;
   return (
     <View style={[styles.search, style as StyleProp<ViewStyle>]}>
-      <Ionicons name="search" size={20} color={colors.textMuted} />
+      <Ionicons name="search" size={19} color={colors.textMuted} />
       <TextInput
         {...rest}
         value={value}
@@ -369,21 +373,21 @@ export const ui = StyleSheet.create({
   h3: { ...font.h3, color: colors.text },
   body: { ...font.body, color: colors.text },
   muted: { ...font.small, color: colors.textMuted },
-  card: { backgroundColor: colors.background, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
+  card: { backgroundColor: colors.background, borderRadius: radius.lg, padding: spacing.lg, ...shadow },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
 
 const styles = StyleSheet.create({
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  logoMark: { backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  logoLetter: { color: '#FFFFFF', fontWeight: '900' },
-  logoDot: { position: 'absolute', top: '14%', right: '14%', backgroundColor: colors.warning },
-  logoText: { ...font.h3, fontSize: 22, fontWeight: '900', color: colors.text },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
+  logoMark: { backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  logoLetter: { fontFamily: fonts.bold, color: '#FFFFFF', fontWeight: '700' },
+  logoUni: { fontFamily: fonts.extrabold, fontWeight: '800', color: colors.navy, letterSpacing: -0.5 },
+  logoGo: { fontFamily: fonts.extrabold, fontWeight: '800', color: colors.turquoise, letterSpacing: 0.5 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     paddingBottom: spacing.sm,
     backgroundColor: colors.background,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -394,35 +398,35 @@ const styles = StyleSheet.create({
   headerRight: { minWidth: HIT, alignItems: 'flex-end' },
   headerTitle: { ...font.h3, color: colors.text, flex: 1, textAlign: 'center' },
   button: {
-    minHeight: HIT + 4,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+    minHeight: 48,
+    borderRadius: radius.md + 2,
+    borderWidth: 1,
     paddingHorizontal: spacing.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  buttonText: { ...font.bodyBold },
+  buttonText: { ...font.bodyBold, fontSize: 15 },
   chip: {
-    minHeight: 40,
-    paddingHorizontal: spacing.lg,
+    minHeight: 38,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.background,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  chipSelected: { backgroundColor: colors.text, borderColor: colors.text },
-  chipText: { ...font.small, fontWeight: '600', color: colors.text },
+  chipSelected: { backgroundColor: colors.navy, borderColor: colors.navy },
+  chipText: { ...font.small, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text },
   chipTextSelected: { color: '#FFFFFF' },
   empty: { alignItems: 'center', padding: spacing.xl, gap: spacing.sm },
   emptyIcon: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: 18,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -440,16 +444,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontFamily: fonts.bold, fontSize: 12, fontWeight: '700' },
   sourceNote: { gap: spacing.xs, marginTop: spacing.lg },
   sourceText: { ...font.small, color: colors.textMuted },
-  link: { ...font.small, color: colors.secondary, textDecorationLine: 'underline' },
-  section: { marginTop: spacing.xl },
+  link: { ...font.small, color: colors.primaryDark, textDecorationLine: 'underline' },
+  section: { marginTop: spacing.xl + 4 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md, gap: spacing.md },
-  sectionTitle: { ...font.h3, fontSize: 20, fontWeight: '800', color: colors.text, flexShrink: 1 },
-  sectionAction: { ...font.small, fontWeight: '700', color: colors.secondary },
+  sectionTitle: { ...font.h2, fontSize: 20, color: colors.text, flexShrink: 1 },
+  sectionAction: { ...font.small, fontFamily: fonts.semibold, fontWeight: '600', color: colors.primaryDark },
   infoRow: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, gap: 2 },
-  infoLabel: { ...font.caption, color: colors.textMuted, textTransform: 'uppercase' },
+  infoLabel: { ...font.small, fontSize: 13, color: colors.textMuted },
   infoValue: { ...font.body, color: colors.text },
   notice: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, alignItems: 'flex-start' },
   noticeText: { ...font.small, flex: 1 },
@@ -458,18 +462,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.background,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+    borderRadius: radius.md + 2,
+    borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-    minHeight: 50,
+    paddingHorizontal: spacing.md + 2,
+    minHeight: 48,
   },
   searchInput: { flex: 1, ...font.body, color: colors.text, paddingVertical: spacing.sm, outlineStyle: 'none' } as object,
-  fieldLabel: { ...font.small, fontWeight: '600', color: colors.text, marginBottom: 6 },
+  fieldLabel: { ...font.small, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text, marginBottom: 6 },
   field: {
     ...font.body,
     color: colors.text,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,

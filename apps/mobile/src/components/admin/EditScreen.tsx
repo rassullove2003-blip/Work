@@ -30,7 +30,7 @@ export function StaffGuard({ adminOnly = false, title, children }: { adminOnly?:
     return (
       <View style={ui.screen}>
         <ScreenHeader title={title} back />
-        <EmptyState icon="lock-closed-outline" title="Нет доступа" text={adminOnly ? 'Раздел доступен только администратору.' : 'Раздел доступен только сотрудникам UniItalia.'} />
+        <EmptyState icon="lock-closed-outline" title="Нет доступа" text={adminOnly ? 'Раздел доступен только администратору.' : 'Раздел доступен только сотрудникам UNIGO.'} />
       </View>
     );
   }

@@ -1,25 +1,45 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { buildSuggestions, cityName, FIELDS, HOME_CITIES, type StudyLevel } from '@uniitalia/shared';
+import { buildSuggestions, COUNTRIES, FIELDS, type StudyLevel } from '@uniitalia/shared';
 import { useCatalog } from '../../lib/catalog';
 import { useFilters } from '../../lib/filters';
-import { EmptyState, ErrorState, FilterChip, LoadingState, Logo, Notice, SearchInput, Section, ui, type IconName } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import { useNotifications } from '../../lib/notifications';
+import { EmptyState, ErrorState, FilterChip, LoadingState, Logo, Section, ui, type IconName } from '../../components/ui';
 import { ScholarshipCard, UniversityCard } from '../../components/cards';
 import { DeadlineCard, upcoming } from '../../components/DeadlineCard';
 import { RulesHome } from '../../components/RulesHome';
-import { HelpHomeCard, VisaHomeCard } from '../../components/VisaHomeCard';
-import { colors, font, radius, spacing } from '../../theme';
+import { MyProgressCard } from '../../components/home/MyProgressCard';
+import { CountBadge } from '../../components/CabinetLinks';
+import { colors, font, fonts, radius, shadow, spacing } from '../../theme';
 import { t } from '../../i18n';
 
 const POPULAR_FIELDS = ['economics', 'business', 'computer_science', 'ai', 'data_science', 'engineering', 'medicine', 'architecture', 'law', 'political_science'];
+
+const LEVEL_TILES: { level: StudyLevel; title: string; sub: string; icon: IconName }[] = [
+  { level: 'foundation', title: 'Foundation', sub: 'Подготовительный год', icon: 'book-outline' },
+  { level: 'bachelor', title: "Bachelor's", sub: 'Бакалавриат', icon: 'school-outline' },
+  { level: 'master', title: "Master's", sub: 'Магистратура', icon: 'library-outline' },
+  { level: 'phd', title: 'PhD', sub: 'Докторантура', icon: 'flask-outline' },
+];
+
+const TOOLS: { label: string; icon: IconName; href: string }[] = [
+  { label: 'Виза', icon: 'airplane-outline', href: '/visa' },
+  { label: 'Дедлайны', icon: 'calendar-outline', href: '/deadlines' },
+  { label: 'Сравнение', icon: 'git-compare-outline', href: '/compare' },
+  { label: 'Карта', icon: 'map-outline', href: '/map' },
+  { label: 'Правила', icon: 'reader-outline', href: '/rules' },
+];
 
 export default function HomeScreen() {
   const s = t();
   const insets = useSafeAreaInsets();
   const catalog = useCatalog();
+  const auth = useAuth();
+  const notifications = useNotifications();
   const { setTab, setProgramFilters, setUniversityFilters } = useFilters();
   const [query, setQuery] = useState('');
 
@@ -32,7 +52,7 @@ export default function HomeScreen() {
   if (catalog.status === 'error') return <ErrorState onRetry={catalog.reload} details={catalog.error} />;
 
   const featured = catalog.universities.filter((u) => u.featured);
-  const cityCounts = HOME_CITIES.map((id) => ({ id, n: catalog.universities.filter((u) => u.city === id).length })).filter((c) => c.n > 0);
+  const firstName = (auth.session?.user.user_metadata?.full_name as string | undefined)?.trim().split(/\s+/)[0];
 
   /** Переход в поиск программ с заданными фильтрами (остальные фильтры сбрасываются). */
   const searchPrograms = (patch: { levels?: StudyLevel[]; languages?: ('en' | 'it')[]; fields?: string[]; query?: string }) => {
@@ -58,89 +78,159 @@ export default function HomeScreen() {
     router.navigate('/search');
   };
 
-  const quick: { label: string; icon: IconName; onPress: () => void }[] = [
-    { label: s.home.quick.bachelor, icon: 'school-outline', onPress: () => searchPrograms({ levels: ['bachelor'] }) },
-    { label: s.home.quick.master, icon: 'library-outline', onPress: () => searchPrograms({ levels: ['master'] }) },
-    { label: s.home.quick.foundation, icon: 'construct-outline', onPress: () => searchPrograms({ levels: ['foundation'] }) },
-    { label: s.home.quick.scholarships, icon: 'ribbon-outline', onPress: () => router.navigate('/scholarships') },
-    { label: s.home.quick.english, icon: 'language-outline', onPress: () => searchPrograms({ languages: ['en'] }) },
-    { label: s.home.quick.deadlines, icon: 'calendar-outline', onPress: () => router.push('/deadlines') },
-    { label: 'Правила поступления', icon: 'book-outline', onPress: () => router.push('/rules' as never) },
-    { label: 'Виза', icon: 'airplane-outline', onPress: () => router.push('/visa' as never) },
-    { label: 'Сравнение вузов', icon: 'git-compare-outline', onPress: () => router.push('/compare' as never) },
-    { label: 'Карта вузов', icon: 'map-outline', onPress: () => router.push('/map' as never) },
-  ];
-
   return (
     <ScrollView style={ui.screen} contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }} keyboardShouldPersistTaps="handled">
-      <View style={[styles.hero, { paddingTop: insets.top + spacing.lg }]}>
-        <Logo onPrimary />
-        <View style={styles.sticker}>
-          <Text style={styles.stickerText}>{s.slogan}</Text>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: insets.top + spacing.md }}>
+        {/* 1–2. Логотип, уведомления, профиль */}
+        <View style={styles.topbar}>
+          <Logo />
+          <View style={ui.row}>
+            <Pressable onPress={() => router.push('/notifications' as never)} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Уведомления" testID="home-bell">
+              <Ionicons name="notifications-outline" size={24} color={colors.text} />
+              {notifications.unread ? (
+                <View style={styles.bellBadge}>
+                  <CountBadge count={notifications.unread} />
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable onPress={() => router.navigate('/profile')} style={styles.avatar} accessibilityRole="button" accessibilityLabel="Профиль">
+              <Ionicons name="person-outline" size={20} color={colors.text} />
+            </Pressable>
+          </View>
         </View>
-        <Text style={styles.heroSubtitle}>{s.home.subtitle}</Text>
-        <SearchInput
-          testID="home-search"
-          placeholder={s.home.searchPlaceholder}
-          value={query}
-          onChangeText={setQuery}
-          onClear={() => setQuery('')}
-          onSubmitEditing={() => query.trim() && searchPrograms({ query: query.trim() })}
-        />
-        {suggestions.length > 0 ? (
-          <View style={styles.suggestions} accessibilityRole="list">
-            {suggestions.map((sg) => (
+
+        {/* 3. Приветствие */}
+        {firstName ? <Text style={styles.greeting}>Привет, {firstName} 👋</Text> : null}
+
+        {/* 4. Главный блок с поиском */}
+        <View style={styles.hero}>
+          <Text style={styles.kicker}>YOUR FUTURE STARTS HERE</Text>
+          <Text style={styles.heroTitle}>Европа ближе, чем ты думаешь.</Text>
+          <Text style={styles.heroText}>Найди университет, получи стипендию и начни новую главу своей жизни.</Text>
+          <View style={styles.heroSearch}>
+            <Ionicons name="search" size={19} color={colors.textMuted} />
+            <TextInput
+              testID="home-search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Университет, город, специальность"
+              placeholderTextColor={colors.textMuted}
+              style={styles.heroInput}
+              returnKeyType="search"
+              autoCorrect={false}
+              onSubmitEditing={() => query.trim() && searchPrograms({ query: query.trim() })}
+              accessibilityLabel="Поиск университета или специальности"
+            />
+            {query ? (
+              <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Очистить поиск">
+                <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+          {suggestions.length > 0 ? (
+            <View style={styles.suggestions} accessibilityRole="list">
+              {suggestions.map((sg) => (
+                <Pressable
+                  key={`${sg.kind}-${sg.id}`}
+                  style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surface }]}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setQuery('');
+                    if (sg.kind === 'university') router.push({ pathname: '/university/[slug]', params: { slug: sg.id } });
+                    else if (sg.kind === 'program') router.push({ pathname: '/program/[slug]', params: { slug: sg.id } });
+                    else searchUniversitiesInCity(sg.id);
+                  }}
+                >
+                  <Ionicons
+                    name={sg.kind === 'city' ? 'location-outline' : sg.kind === 'university' ? 'business-outline' : 'book-outline'}
+                    size={20}
+                    color={colors.primaryDark}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sgTitle} numberOfLines={1}>
+                      {sg.title}
+                    </Text>
+                    <Text style={styles.sgSub} numberOfLines={1}>
+                      {sg.subtitle}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+              <Pressable style={styles.suggestion} onPress={() => searchPrograms({ query: query.trim() })} accessibilityRole="button">
+                <Ionicons name="search" size={20} color={colors.primaryDark} />
+                <Text style={[styles.sgTitle, { color: colors.primaryDark }]}>Все результаты по запросу «{query.trim()}»</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+
+        {/* 5. Выбор страны */}
+        <Section title="Куда поступаем?">
+          <View style={styles.grid3}>
+            {COUNTRIES.map((c) => (
               <Pressable
-                key={`${sg.kind}-${sg.id}`}
-                style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surface }]}
+                key={c.code}
+                onPress={() => router.push({ pathname: '/country/[code]', params: { code: c.code.toLowerCase() } } as never)}
+                style={({ pressed }) => [styles.country, pressed && { opacity: 0.85 }]}
                 accessibilityRole="button"
-                onPress={() => {
-                  setQuery('');
-                  if (sg.kind === 'university') router.push({ pathname: '/university/[slug]', params: { slug: sg.id } });
-                  else if (sg.kind === 'program') router.push({ pathname: '/program/[slug]', params: { slug: sg.id } });
-                  else searchUniversitiesInCity(sg.id);
-                }}
+                accessibilityLabel={c.status === 'soon' ? `${c.ru}, раздел готовится` : c.ru}
+                testID={`country-${c.code}`}
               >
-                <Ionicons
-                  name={sg.kind === 'city' ? 'location-outline' : sg.kind === 'university' ? 'business-outline' : 'book-outline'}
-                  size={20}
-                  color={colors.primaryDark}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.sgTitle} numberOfLines={1}>
-                    {sg.title}
-                  </Text>
-                  <Text style={styles.sgSub} numberOfLines={1}>
-                    {sg.subtitle}
-                  </Text>
+                <Text style={styles.flag}>{c.flag}</Text>
+                <Text style={styles.countryName} numberOfLines={1}>
+                  {c.ru}
+                </Text>
+                {c.status === 'soon' ? <Text style={styles.soon}>скоро</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+        </Section>
+
+        {/* 6. Уровень образования */}
+        <Section title="Уровень образования">
+          <View style={styles.grid2}>
+            {LEVEL_TILES.map((l) => (
+              <Pressable
+                key={l.level}
+                onPress={() => searchPrograms({ levels: [l.level] })}
+                style={({ pressed }) => [styles.level, pressed && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${l.title}, ${l.sub}`}
+                testID={`level-${l.level}`}
+              >
+                <Ionicons name={l.icon} size={22} color={colors.primaryDark} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={styles.levelTitle}>{l.title}</Text>
+                  <Text style={styles.levelSub}>{l.sub}</Text>
                 </View>
               </Pressable>
             ))}
-            <Pressable style={styles.suggestion} onPress={() => searchPrograms({ query: query.trim() })} accessibilityRole="button">
-              <Ionicons name="search" size={20} color={colors.secondary} />
-              <Text style={[styles.sgTitle, { color: colors.secondary }]}>Все результаты по запросу «{query.trim()}»</Text>
-            </Pressable>
           </View>
-        ) : null}
-      </View>
+        </Section>
 
-      <View style={{ paddingHorizontal: spacing.lg }}>
-        {catalog.hasDemoData ? (
-          <View style={{ marginTop: spacing.lg }}>
-            <Notice tone="warning" text={s.common.demoBanner} />
+        {/* 7–8. Моё поступление и ближайший дедлайн */}
+        <View style={{ marginTop: spacing.xl + 4 }}>
+          <MyProgressCard />
+        </View>
+
+        {/* Помощь куратора */}
+        <Pressable onPress={() => router.push('/help' as never)} style={({ pressed }) => [styles.help, pressed && { opacity: 0.9 }]} accessibilityRole="button" testID="home-help">
+          <Ionicons name="chatbubbles-outline" size={28} color={colors.primaryDark} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.helpTitle}>Нужна помощь с поступлением?</Text>
+            <Text style={styles.helpText}>Твой персональный куратор</Text>
           </View>
-        ) : null}
+          <Ionicons name="chevron-forward" size={20} color={colors.primaryDark} />
+        </Pressable>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing.lg }} contentContainerStyle={{ gap: spacing.sm }}>
-          {quick.map((q) => (
-            <FilterChip key={q.label} label={q.label} icon={q.icon} onPress={q.onPress} />
+        {/* Инструменты */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, { marginTop: spacing.lg }]}>
+          {TOOLS.map((tool) => (
+            <FilterChip key={tool.href} label={tool.label} icon={tool.icon} onPress={() => router.push(tool.href as never)} />
           ))}
         </ScrollView>
 
         <RulesHome />
-
-        <VisaHomeCard />
-        <HelpHomeCard />
 
         <Section title={s.home.popularUniversities} action={{ title: s.common.showAll, onPress: () => { setUniversityFilters({ query: '', cities: [], regions: [], types: [] }); setTab('universities'); router.navigate('/search'); } }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.bleedContent}>
@@ -148,32 +238,6 @@ export default function HomeScreen() {
               <UniversityCard key={u.id} university={u} variant="tile" />
             ))}
           </ScrollView>
-        </Section>
-
-        <Section title={s.home.byCity}>
-          <View style={styles.cityGrid}>
-            {cityCounts.map((c) => (
-              <Pressable
-                key={c.id}
-                onPress={() => searchUniversitiesInCity(c.id)}
-                style={({ pressed }) => [styles.city, pressed && { opacity: 0.8 }]}
-                accessibilityRole="button"
-                accessibilityLabel={`${cityName(c.id)}, ${s.home.universitiesCount(c.n)}`}
-                testID={`city-${c.id}`}
-              >
-                <Text style={styles.cityName}>{cityName(c.id)}</Text>
-                <Text style={styles.cityCount}>{s.home.universitiesCount(c.n)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </Section>
-
-        <Section title={s.home.popularFields}>
-          <View style={ui.wrap}>
-            {POPULAR_FIELDS.map((id) => (
-              <FilterChip key={id} label={FIELDS.find((f) => f.id === id)!.ru} onPress={() => searchPrograms({ fields: [id] })} />
-            ))}
-          </View>
         </Section>
 
         <Section title={s.home.scholarships} action={{ title: s.common.showAll, onPress: () => router.navigate('/scholarships') }}>
@@ -193,49 +257,66 @@ export default function HomeScreen() {
             </View>
           )}
         </Section>
+
+        <Section title={s.home.popularFields}>
+          <View style={ui.wrap}>
+            {POPULAR_FIELDS.map((id) => (
+              <FilterChip key={id} label={FIELDS.find((f) => f.id === id)!.ru} onPress={() => searchPrograms({ fields: [id] })} />
+            ))}
+          </View>
+        </Section>
+
+        {/* Об основателе */}
+        <Pressable onPress={() => router.push('/founder' as never)} style={({ pressed }) => [ui.card, styles.founder, pressed && { opacity: 0.9 }]} accessibilityRole="button" testID="home-founder">
+          <View style={styles.founderAvatar}>
+            <Text style={styles.founderInitials}>АМ</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.founderName}>Алуа Медетбекова</Text>
+            <Text style={ui.muted}>Основатель UNIGO · Study Abroad Mentor</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+
+        {catalog.hasDemoData ? <Text style={styles.demo}>{s.common.demoBanner}</Text> : null}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-    gap: spacing.md,
-  },
-  sticker: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.text,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-    transform: [{ rotate: '-1.5deg' }],
-    marginTop: spacing.md,
-  },
-  stickerText: { ...font.h2, color: '#FFFFFF' },
-  heroSubtitle: { ...font.bodyBold, color: colors.text },
-  suggestions: { backgroundColor: colors.background, borderRadius: radius.lg, paddingVertical: spacing.xs, overflow: 'hidden' },
+  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  bellBadge: { position: 'absolute', top: 2, right: 0 },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  greeting: { ...font.h3, fontSize: 18, color: colors.text, marginBottom: spacing.md },
+  hero: { backgroundColor: colors.navy, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.md },
+  kicker: { fontFamily: fonts.semibold, fontWeight: '600', fontSize: 12, letterSpacing: 1.2, color: colors.turquoise },
+  heroTitle: { ...font.h1, fontSize: 30, lineHeight: 36, color: '#FFFFFF' },
+  heroText: { ...font.body, fontSize: 15, color: 'rgba(255,255,255,0.82)' },
+  heroSearch: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: '#FFFFFF', borderRadius: radius.md + 2, paddingHorizontal: spacing.md + 2, minHeight: 50, marginTop: spacing.xs },
+  heroInput: { flex: 1, ...font.body, color: colors.text, paddingVertical: spacing.sm, outlineStyle: 'none' } as object,
+  suggestions: { backgroundColor: colors.background, borderRadius: radius.md + 2, paddingVertical: spacing.xs, overflow: 'hidden' },
   suggestion: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: 48 },
   sgTitle: { ...font.bodyBold, color: colors.text, flexShrink: 1 },
   sgSub: { ...font.small, color: colors.textMuted },
+  grid3: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2 },
+  country: { flexBasis: '30%', flexGrow: 1, backgroundColor: colors.background, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.lg, gap: 6, minHeight: 96, ...shadow },
+  flag: { fontSize: 30, lineHeight: 36 },
+  countryName: { fontFamily: fonts.semibold, fontWeight: '600', fontSize: 14, color: colors.text },
+  soon: { position: 'absolute', top: 8, right: 8, fontFamily: fonts.semibold, fontWeight: '600', fontSize: 10, color: colors.textMuted, backgroundColor: colors.chip, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' },
+  grid2: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2 },
+  level: { flexBasis: '46%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.background, borderRadius: radius.lg, padding: spacing.lg, minHeight: 72, ...shadow },
+  levelTitle: { ...font.bodyBold, fontFamily: fonts.bold, fontWeight: '700', color: colors.text },
+  levelSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
+  help: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.primarySoft, borderRadius: radius.lg, padding: spacing.lg, marginTop: spacing.md },
+  helpTitle: { ...font.bodyBold, fontFamily: fonts.bold, fontWeight: '700', color: colors.text },
+  helpText: { ...font.small, color: colors.primaryDark },
   bleed: { marginHorizontal: -spacing.lg },
-  bleedContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  cityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  city: {
-    flexGrow: 1,
-    flexBasis: '30%',
-    minWidth: 100,
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    minHeight: 64,
-  },
-  cityName: { ...font.bodyBold, color: colors.text },
-  cityCount: { ...font.small, color: colors.textMuted },
+  bleedContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
+  founder: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.xl + 4 },
+  founderAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  founderInitials: { fontFamily: fonts.bold, fontWeight: '700', fontSize: 16, color: colors.turquoise },
+  founderName: { ...font.bodyBold, fontFamily: fonts.bold, fontWeight: '700', color: colors.text },
+  demo: { ...font.small, fontSize: 12, color: colors.textMuted, marginTop: spacing.xl, textAlign: 'center' },
 });

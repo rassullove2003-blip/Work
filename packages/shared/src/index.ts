@@ -11,3 +11,4 @@ export * from './documents';
 export * from './import/google';
 export * from './compare';
 export * from './legal';
+export * from './countries';

@@ -423,7 +423,7 @@ export function buildImportPlan(wb: Workbook, existing: ExistingKeys): ImportRes
     foundSheets.push(k);
   }
   if (bySheet.size === 0) {
-    issues.push({ sheet: '', row: 0, column: '', message: 'Не найдено ни одного листа шаблона UniItalia. Проверьте названия листов и заголовки колонок.', level: 'error' });
+    issues.push({ sheet: '', row: 0, column: '', message: 'Не найдено ни одного листа шаблона UNIGO. Проверьте названия листов и заголовки колонок.', level: 'error' });
   }
 
   /** Перебор строк листа: проверка заголовков, пропуск пустых строк. */
@@ -506,10 +506,12 @@ export function buildImportPlan(wb: Workbook, existing: ExistingKeys): ImportRes
       if (id) fields.push(id);
       else r.err('Направления', `«${f}»: такого направления нет в листе «Справочник»`);
     }
+    const title = r.str('Название в оригинале', true);
+    if (title && !/\p{L}/u.test(title)) r.err('Название в оригинале', `«${title}»: в названии программы нет букв — похоже, в ячейку попало число`);
     const row: ProgramRow = {
       slug: slug ?? '',
       university_slug: uni ?? '',
-      title_original: r.str('Название в оригинале', true) ?? '',
+      title_original: title ?? '',
       title_ru: r.str('Название на русском'),
       level: r.pick('Уровень', N.LEVEL_MAP, true, 'Уровень') ?? 'bachelor',
       fields: fieldsRaw ? fields : undefined,

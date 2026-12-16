@@ -118,3 +118,14 @@ test('google sheet id from link', () => {
   assert.equal(extractSheetId('https://docs.google.com/spreadsheets/d/1ItLZpkbeeSh3K-vd9mR6ddRxqXWuPCuVKVuXsUmIRgA/edit#gid=0'), '1ItLZpkbeeSh3K-vd9mR6ddRxqXWuPCuVKVuXsUmIRgA');
   assert.equal(extractSheetId('not a link'), null);
 });
+
+test('импорт: название программы из одних цифр — ошибка', () => {
+  const wb = {
+    Программы: [
+      ['Код программы *', 'Код вуза *', 'Название в оригинале *', 'Уровень *'],
+      ['unisi-837', 'unisi', '837', 'Магистратура'],
+    ],
+  };
+  const r = buildImportPlan(wb, { universities: new Set(['unisi']), programs: new Set(), scholarships: new Set(), deadlines: new Set() });
+  assert.ok(r.issues.some((i) => i.level === 'error' && i.message.includes('нет букв')));
+});

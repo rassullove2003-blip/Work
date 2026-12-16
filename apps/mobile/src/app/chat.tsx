@@ -15,7 +15,7 @@ export default function StudentChatScreen() {
       ) : !auth.userId ? (
         <EmptyState icon="lock-closed-outline" title="Войдите в аккаунт" text="Чат с куратором доступен после входа." action={{ title: 'Войти', onPress: () => router.push('/auth') }} />
       ) : (
-        <ChatView studentId={auth.userId} intro="Кураторы UniItalia отвечают в рабочее время. Переписку видите только вы и кураторы." />
+        <ChatView studentId={auth.userId} intro="Кураторы UNIGO отвечают в рабочее время. Переписку видите только вы и кураторы." />
       )}
     </View>
   );

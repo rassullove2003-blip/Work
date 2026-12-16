@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "UniItalia",
+    "name": "UNIGO",
     "slug": "uniitalia",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,20 +8,20 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.uniitalia.app",
+      "bundleIdentifier": "com.unigo.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#00B8D9",
+        "backgroundColor": "#192746",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.uniitalia.app"
+      "package": "com.unigo.app"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -34,19 +34,19 @@
       [
         "expo-notifications",
         {
-          "color": "#00B8D9"
+          "color": "#4CB0C9"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "UniItalia использует доступ к фото, чтобы вы могли загружать документы и отправлять файлы куратору, а сотрудники — фотографии университетов.",
-          "cameraPermission": "UniItalia использует камеру, чтобы вы могли сфотографировать документ и отправить его куратору.",
+          "photosPermission": "UNIGO использует доступ к фото, чтобы вы могли загружать документы и отправлять файлы куратору, а сотрудники — фотографии университетов.",
+          "cameraPermission": "UNIGO использует камеру, чтобы вы могли сфотографировать документ и отправить его куратору.",
           "microphonePermission": false
         }
       ]
     ],
-    "scheme": "uniitalia",
+    "scheme": "unigo",
     "experiments": {
       "typedRoutes": false
     },

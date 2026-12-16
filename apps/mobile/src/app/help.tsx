@@ -78,7 +78,7 @@ export default function HelpScreen() {
         <EmptyState
           icon="checkmark-circle-outline"
           title="Заявка отправлена"
-          text="Куратор UniItalia свяжется с вами по указанному контакту. Если у вас есть аккаунт, можно также написать в «Чат с куратором»."
+          text="Куратор UNIGO свяжется с вами по указанному контакту. Если у вас есть аккаунт, можно также написать в «Чат с куратором»."
           action={{ title: 'На главную', onPress: () => router.replace('/') }}
         />
       </View>
@@ -89,7 +89,7 @@ export default function HelpScreen() {
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Помощь с поступлением" back />
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-        <Notice text="Оставьте заявку — куратор UniItalia свяжется с вами, поможет выбрать программы и составить план поступления. Мы не гарантируем зачисление: решение принимает университет." />
+        <Notice text="Оставьте заявку — куратор UNIGO свяжется с вами, поможет выбрать программы и составить план поступления. Мы не гарантируем зачисление: решение принимает университет." />
         <View style={[ui.card, { gap: spacing.md, marginTop: spacing.lg }]}>
           <FormField label="Имя *" value={form.name} onChangeText={set('name')} error={errors.name} maxLength={120} testID="help-name" />
           <FormField label="Страна проживания" value={form.country} onChangeText={set('country')} placeholder="Например: Казахстан" maxLength={80} />

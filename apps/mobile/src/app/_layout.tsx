@@ -10,9 +10,20 @@ import { NotificationsProvider } from '../lib/notifications';
 import { RemindersProvider } from '../lib/reminders';
 import { PushRegistrar } from '../lib/push';
 import { CompareProvider } from '../lib/compare';
+import {
+  useFonts,
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from '@expo-google-fonts/manrope';
 import { colors } from '../theme';
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold });
+  // Пока шрифт грузится — короткая пауза; при ошибке загрузки работаем на системном шрифте.
+  if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <AuthProvider>

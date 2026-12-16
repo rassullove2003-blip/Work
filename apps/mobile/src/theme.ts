@@ -1,50 +1,81 @@
 import { Platform } from 'react-native';
 
-/** Дизайн-токены UniItalia (раздел 02 ТЗ). */
+/**
+ * Дизайн-система UNIGO. Палитра из ТЗ:
+ * Deep Navy #192746 · Turquoise #4CB0C9 · Soft Cyan #E0F4F7 · Emerald #51BF9C ·
+ * Background #F5F7FA · White · Muted #65728A · Premium Gold #E8B85A.
+ * Контраст (WCAG 2.2 AA): белый текст — только на Navy; текст/ссылки акцентом — тёмный бирюзовый #1F7A92.
+ * Имена токенов сохранены, чтобы все экраны получили стиль без переписывания.
+ */
 export const colors = {
-  primary: '#00B8D9',
-  primaryDark: '#0092AD',
-  primarySoft: '#E0F7FB',
-  secondary: '#0066FF',
-  secondarySoft: '#E6F0FF',
+  navy: '#192746',
+  turquoise: '#4CB0C9',
+  gold: '#E8B85A',
+  goldSoft: '#FBF3E2',
+
+  /** Акцент бренда (иконки, плашки, индикаторы). */
+  primary: '#4CB0C9',
+  /** Акцент для текста и ссылок — читается на белом (контраст ≥ 4.5:1). */
+  primaryDark: '#1F7A92',
+  primarySoft: '#E0F4F7',
+  /** Ссылки, иконки действий. */
+  secondary: '#1F7A92',
+  secondarySoft: '#E0F4F7',
+
   background: '#FFFFFF',
+  /** Фон экранов. */
   surface: '#F5F7FA',
-  border: '#E3E8EF',
-  text: '#172B4D',
-  textMuted: '#5E6C84',
+  /** Заливка полей и неактивных элементов. */
+  chip: '#EEF2F6',
+  border: '#E6EAF0',
+  text: '#192746',
+  textMuted: '#65728A',
   textOnPrimary: '#FFFFFF',
-  success: '#00C896',
-  successSoft: '#E0F9F2',
-  warning: '#FFB020',
-  warningSoft: '#FFF5E0',
+
+  success: '#51BF9C',
+  successSoft: '#E6F6F0',
+  successText: '#1E7A5C',
+  warning: '#E8B85A',
+  warningSoft: '#FBF3E2',
+  warningText: '#8A5F10',
   danger: '#E5484D',
-  dangerSoft: '#FDECEC',
+  dangerSoft: '#FDEDEE',
 } as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 } as const;
+
+/** Шрифт Manrope (загружается в корневом макете); на Android жирность задаётся отдельным начертанием. */
+export const fonts = {
+  regular: 'Manrope_400Regular',
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
+  extrabold: 'Manrope_800ExtraBold',
+} as const;
 
 export const font = {
-  h1: { fontSize: 28, fontWeight: '800' as const, lineHeight: 34 },
-  h2: { fontSize: 22, fontWeight: '800' as const, lineHeight: 28 },
-  h3: { fontSize: 18, fontWeight: '700' as const, lineHeight: 24 },
-  body: { fontSize: 16, fontWeight: '400' as const, lineHeight: 22 },
-  bodyBold: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22 },
-  small: { fontSize: 14, fontWeight: '400' as const, lineHeight: 20 },
-  caption: { fontSize: 12, fontWeight: '600' as const, lineHeight: 16, letterSpacing: 0.6 },
+  h1: { fontFamily: fonts.extrabold, fontSize: 30, fontWeight: '800' as const, lineHeight: 36, letterSpacing: -0.6 },
+  h2: { fontFamily: fonts.bold, fontSize: 22, fontWeight: '700' as const, lineHeight: 28, letterSpacing: -0.3 },
+  h3: { fontFamily: fonts.bold, fontSize: 17, fontWeight: '700' as const, lineHeight: 22, letterSpacing: -0.1 },
+  body: { fontFamily: fonts.regular, fontSize: 16, fontWeight: '400' as const, lineHeight: 22 },
+  bodyBold: { fontFamily: fonts.semibold, fontSize: 16, fontWeight: '600' as const, lineHeight: 22 },
+  small: { fontFamily: fonts.regular, fontSize: 14, fontWeight: '400' as const, lineHeight: 19 },
+  caption: { fontFamily: fonts.bold, fontSize: 12, fontWeight: '700' as const, lineHeight: 16, letterSpacing: 0.6 },
 };
 
 /** Минимальная зона нажатия по рекомендациям Apple/Google. */
 export const HIT = 44;
 
+/** Едва заметная тень карточек. */
 export const shadow = Platform.select({
-  web: { boxShadow: '0 2px 10px rgba(23, 43, 77, 0.08)' } as object,
+  web: { boxShadow: '0 1px 2px rgba(25, 39, 70, 0.04), 0 4px 16px rgba(25, 39, 70, 0.05)' } as object,
   default: {
-    shadowColor: '#172B4D',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowColor: '#192746',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
 });
