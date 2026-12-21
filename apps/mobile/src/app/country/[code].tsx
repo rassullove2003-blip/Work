@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { countryByCode } from '@uniitalia/shared';
 import { useCatalog } from '../../lib/catalog';
 import { useFilters } from '../../lib/filters';
-import { Button, EmptyState, Notice, ScreenHeader, Section, ui, type IconName } from '../../components/ui';
+import { openOfficial } from '../../lib/links';
+import { SECTION_ORDER, useCountries, useCountrySections, type CountrySection } from '../../lib/countries';
+import { Button, EmptyState, LoadingState, Notice, ScreenHeader, Section, ui, VerificationBadge, type IconName } from '../../components/ui';
 import { colors, font, fonts, radius, shadow, spacing } from '../../theme';
+
+const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 
 function Row({ icon, title, text, onPress, testID }: { icon: IconName; title: string; text?: string; onPress: () => void; testID?: string }) {
   return (
@@ -23,12 +26,51 @@ function Row({ icon, title, text, onPress, testID }: { icon: IconName; title: st
   );
 }
 
-/** Страница страны. Этап 1: Италия — разделы из каталога; остальные страны — «раздел готовится». */
+/** Раздел страны: раскрывается по нажатию, с источником и статусом проверки. */
+function SectionCard({ s, open, onToggle }: { s: CountrySection; open: boolean; onToggle: () => void }) {
+  const icon = (SECTION_ORDER.find((x) => x.key === s.key)?.icon ?? 'document-text-outline') as IconName;
+  const urls = [s.source_url, ...(s.extra_urls ?? [])].filter(Boolean) as string[];
+  return (
+    <View style={[ui.card, { padding: 0, marginBottom: spacing.sm, overflow: 'hidden' }]}>
+      <Pressable onPress={onToggle} style={styles.secHead} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`country-section-${s.key}`}>
+        <View style={styles.rowIcon}>
+          <Ionicons name={icon} size={20} color={colors.primaryDark} />
+        </View>
+        <Text style={[styles.rowTitle, { flex: 1 }]}>{s.title_ru}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+      </Pressable>
+      {open ? (
+        <View style={styles.secBody}>
+          {s.body_ru.split('\n').map((line, i) => (
+            <Text key={i} style={[ui.body, line.startsWith('•') && { paddingLeft: spacing.sm }]} selectable>
+              {line}
+            </Text>
+          ))}
+          {urls.map((u) => (
+            <Pressable key={u} onPress={() => openOfficial(u)} style={styles.link} accessibilityRole="link">
+              <Ionicons name="open-outline" size={16} color={colors.primaryDark} />
+              <Text style={styles.linkText} numberOfLines={1}>
+                Источник: {host(u)}
+              </Text>
+            </Pressable>
+          ))}
+          <VerificationBadge meta={s} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Страница страны (ТЗ, п. 3): разделы из базы + каталог вузов и стипендий этой страны. */
 export default function CountryScreen() {
-  const { code } = useLocalSearchParams<{ code: string }>();
-  const country = countryByCode(String(code ?? ''));
+  const { code: raw } = useLocalSearchParams<{ code: string }>();
+  const code = String(raw ?? '').toUpperCase();
+  const countries = useCountries();
+  const country = countries.find((c) => c.code === code);
+  const sections = useCountrySections(code);
   const catalog = useCatalog();
-  const { setTab, setUniversityFilters } = useFilters();
+  const { setTab, setUniversityFilters, setProgramFilters } = useFilters();
+  const [open, setOpen] = useState<Set<string>>(new Set());
 
   if (!country) {
     return (
@@ -39,78 +81,98 @@ export default function CountryScreen() {
     );
   }
 
-  const header = (
-    <View style={styles.hero}>
-      <Text style={styles.flag}>{country.flag}</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.title}>{country.ru}</Text>
-        <Text style={styles.sub}>{country.en}</Text>
-      </View>
-    </View>
-  );
+  const unis = catalog.universities.filter((u) => (u.country_code ?? 'IT') === code);
+  const progs = catalog.programs.filter((p) => (p.university.country_code ?? 'IT') === code);
+  const schs = catalog.scholarships.filter((s) => ((s as { country_code?: string }).country_code ?? 'IT') === code);
+  const sorted = (sections ?? []).slice().sort((a, b) => SECTION_ORDER.findIndex((x) => x.key === a.key) - SECTION_ORDER.findIndex((x) => x.key === b.key));
 
-  if (country.status === 'soon') {
-    return (
-      <View style={ui.screen}>
-        <ScreenHeader title={country.ru} back />
-        <ScrollView contentContainerStyle={ui.content}>
-          {header}
-          <View style={[ui.card, { gap: spacing.md, marginTop: spacing.lg }]}>
-            <Text style={ui.h3}>Раздел готовится</Text>
-            <Text style={ui.body}>
-              Мы добавляем университеты, правила поступления, стоимость, стипендии и визовые требования по стране «{country.ru}» только из официальных
-              источников и с датой проверки. Правила Италии к другим странам не применяются.
-            </Text>
-            <Text style={ui.muted}>Пока раздел готовится, куратор может проконсультировать вас по поступлению в эту страну.</Text>
-            <Button title="Спросить куратора" icon="chatbubbles-outline" onPress={() => router.push('/help' as never)} testID="country-help" />
-          </View>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // Италия: всё, что уже есть в каталоге.
-  const unis = catalog.universities.length;
-  const progs = catalog.programs.length;
   const openUniversities = () => {
-    setUniversityFilters({ query: '', cities: [], regions: [], types: [] });
+    setUniversityFilters({ query: '', countries: [code], cities: [], regions: [], types: [] });
     setTab('universities');
     router.navigate('/search');
   };
+  const openPrograms = () => {
+    setProgramFilters((prev) => ({ ...prev, query: '', countries: [code], levels: [], fields: [], languages: [], cities: [], regions: [], universityTypes: [], universities: [], maxFeeEur: null }));
+    setTab('programs');
+    router.navigate('/search');
+  };
+  const toggle = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <View style={ui.screen}>
       <ScreenHeader title={country.ru} back />
       <ScrollView contentContainerStyle={ui.content}>
-        {header}
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text style={styles.statNum}>{unis}</Text>
-            <Text style={ui.muted}>университетов</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statNum}>{progs}</Text>
-            <Text style={ui.muted}>программ</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statNum}>{catalog.scholarships.length}</Text>
-            <Text style={ui.muted}>стипендий</Text>
+        <View style={styles.hero}>
+          <Text style={styles.flag}>{country.flag}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>{country.ru}</Text>
+            <Text style={styles.sub}>{country.en}</Text>
           </View>
         </View>
+        {country.summary_ru ? <Text style={[ui.body, { marginTop: spacing.lg }]}>{country.summary_ru}</Text> : null}
 
-        <Section title="Разделы">
-          <View style={{ gap: spacing.sm }}>
-            <Row icon="business-outline" title="Университеты" text="Каталог, фильтры, карточки вузов" onPress={openUniversities} testID="country-universities" />
-            <Row icon="reader-outline" title="Правила поступления" text="Образование, документы, язык, тесты, стоимость" onPress={() => router.push('/rules' as never)} />
-            <Row icon="airplane-outline" title="Виза и переезд" text="Документы, посольства, permesso di soggiorno" onPress={() => router.push('/visa' as never)} />
-            <Row icon="ribbon-outline" title="Стипендии" text="Региональные стипендии DSU" onPress={() => router.navigate('/scholarships')} />
-            <Row icon="calendar-outline" title="Дедлайны" text="Сроки подачи по программам" onPress={() => router.push('/deadlines')} />
-            <Row icon="map-outline" title="Карта университетов" onPress={() => router.push('/map' as never)} />
+        {unis.length ? (
+          <View style={styles.stats}>
+            <Pressable style={styles.stat} onPress={openUniversities} accessibilityRole="button" testID="country-universities">
+              <Text style={styles.statNum}>{unis.length}</Text>
+              <Text style={ui.muted}>университетов</Text>
+            </Pressable>
+            <Pressable style={styles.stat} onPress={openPrograms} accessibilityRole="button" testID="country-programs">
+              <Text style={styles.statNum}>{progs.length}</Text>
+              <Text style={ui.muted}>программ</Text>
+            </Pressable>
+            <Pressable style={styles.stat} onPress={() => router.navigate('/scholarships')} accessibilityRole="button">
+              <Text style={styles.statNum}>{schs.length}</Text>
+              <Text style={ui.muted}>стипендий</Text>
+            </Pressable>
           </View>
-        </Section>
+        ) : (
+          <View style={{ marginTop: spacing.lg }}>
+            <Notice text={`Каталог университетов страны «${country.ru}» пополняется: добавляем вузы и программы только из официальных источников.`} />
+          </View>
+        )}
+
+        {sections === null ? (
+          <LoadingState />
+        ) : sorted.length ? (
+          <Section title="Поступление в стране" action={{ title: open.size ? 'Свернуть' : 'Раскрыть всё', onPress: () => setOpen(open.size ? new Set() : new Set(sorted.map((s) => s.id))) }}>
+            {sorted.map((s) => (
+              <SectionCard key={s.id} s={s} open={open.has(s.id)} onToggle={() => toggle(s.id)} />
+            ))}
+          </Section>
+        ) : null}
+
+        {code === 'IT' ? (
+          <Section title="Инструменты по Италии">
+            <View style={{ gap: spacing.sm }}>
+              <Row icon="business-outline" title="Университеты" text="Каталог, фильтры, карточки вузов" onPress={openUniversities} />
+              <Row icon="reader-outline" title="Правила поступления" text="Образование, документы, язык, тесты, стоимость" onPress={() => router.push('/rules' as never)} />
+              <Row icon="airplane-outline" title="Виза и переезд" text="Документы, посольства, permesso di soggiorno" onPress={() => router.push('/visa' as never)} />
+              <Row icon="ribbon-outline" title="Стипендии" text="Региональные стипендии DSU" onPress={() => router.navigate('/scholarships')} />
+              <Row icon="calendar-outline" title="Дедлайны" text="Сроки подачи по программам" onPress={() => router.push('/deadlines')} />
+              <Row icon="map-outline" title="Карта университетов" onPress={() => router.push('/map' as never)} />
+            </View>
+          </Section>
+        ) : null}
+
+        {!unis.length && sections !== null && !sorted.length ? (
+          <View style={[ui.card, { gap: spacing.md, marginTop: spacing.lg }]}>
+            <Text style={ui.h3}>Раздел готовится</Text>
+            <Text style={ui.body}>
+              Мы добавляем правила поступления, стоимость, стипендии и визовые требования по стране «{country.ru}» только из официальных источников и с датой проверки.
+              Правила Италии к другим странам не применяются.
+            </Text>
+          </View>
+        ) : null}
 
         <View style={{ marginTop: spacing.xl }}>
-          <Notice text="Сведения берутся из официальных источников; у каждой записи указан статус проверки. Перед подачей сверяйтесь с сайтом университета." />
+          <Button title="Спросить куратора про эту страну" icon="chatbubbles-outline" variant="secondary" onPress={() => router.push('/help' as never)} testID="country-help" />
         </View>
       </ScrollView>
     </View>
@@ -128,4 +190,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.background, borderRadius: radius.lg, padding: spacing.md, minHeight: 64, ...shadow },
   rowIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { ...font.bodyBold, color: colors.text },
+  secHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 60 },
+  secBody: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: 6 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  linkText: { ...font.small, fontFamily: fonts.semibold, fontWeight: '600', color: colors.primaryDark, flexShrink: 1 },
 });

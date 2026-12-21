@@ -37,6 +37,8 @@ export interface University extends VerificationMeta {
   image_url: string | null;
   featured: boolean;
   is_demo: boolean;
+  /** Страна вуза (ISO 3166-1 alpha-2), по умолчанию IT. */
+  country_code?: string;
   /** Координаты для карты (OpenStreetMap); geo_precision: здание вуза или центр города. */
   latitude?: number | null;
   longitude?: number | null;

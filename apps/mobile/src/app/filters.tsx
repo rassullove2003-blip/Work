@@ -16,6 +16,7 @@ import {
   type StudyLevel,
   type TeachingLanguage,
   type UniversityFilters,
+  countryByCode,
 } from '@uniitalia/shared';
 import { useCatalog } from '../lib/catalog';
 import { useFilters } from '../lib/filters';
@@ -50,6 +51,16 @@ export default function FiltersScreen() {
   const [u, setU] = useState<UniversityFilters>(filters.universityFilters);
   const isPrograms = filters.tab === 'programs';
 
+  const countries = useMemo(() => [...new Set(catalog.universities.map((x) => x.country_code ?? 'IT'))], [catalog.universities]);
+  const countryGroup = (selected: string[], set: (v: string[]) => void) =>
+    countries.length > 1 ? (
+      <Group title="Страна">
+        {countries.map((c) => {
+          const info = countryByCode(c);
+          return <FilterChip key={c} label={info ? `${info.flag} ${info.ru}` : c} selected={selected.includes(c)} onPress={() => set(toggle(selected, c))} testID={`f-country-${c}`} />;
+        })}
+      </Group>
+    ) : null;
   const cities = useMemo(() => [...new Set(catalog.universities.map((x) => x.city))].sort((a, b) => cityName(a).localeCompare(cityName(b), 'ru')), [catalog.universities]);
   const regions = useMemo(() => [...new Set(catalog.universities.map((x) => x.region))], [catalog.universities]);
   const universitiesWithPrograms = useMemo(
@@ -64,8 +75,8 @@ export default function FiltersScreen() {
     router.back();
   };
   const reset = () => {
-    if (isPrograms) setP({ ...p, levels: [], fields: [], languages: [], cities: [], regions: [], universityTypes: [], universities: [], maxFeeEur: null });
-    else setU({ ...u, cities: [], regions: [], types: [] });
+    if (isPrograms) setP({ ...p, countries: [], levels: [], fields: [], languages: [], cities: [], regions: [], universityTypes: [], universities: [], maxFeeEur: null });
+    else setU({ ...u, countries: [], cities: [], regions: [], types: [] });
   };
 
   return (
@@ -74,6 +85,7 @@ export default function FiltersScreen() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}>
         {isPrograms ? (
           <>
+            {countryGroup(p.countries ?? [], (v) => setP({ ...p, countries: v }))}
             <Group title={s.filters.level}>
               {(Object.keys(LEVELS) as StudyLevel[]).map((k) => (
                 <FilterChip key={k} label={LEVELS[k].ru} selected={p.levels.includes(k)} onPress={() => setP({ ...p, levels: toggle(p.levels, k) })} testID={`f-level-${k}`} />
@@ -122,6 +134,7 @@ export default function FiltersScreen() {
           </>
         ) : (
           <>
+            {countryGroup(u.countries ?? [], (v) => setU({ ...u, countries: v }))}
             <Group title={s.filters.city}>
               {cities.map((c) => (
                 <FilterChip key={c} label={cityName(c)} selected={u.cities.includes(c)} onPress={() => setU({ ...u, cities: toggle(u.cities, c) })} testID={`f-city-${c}`} />

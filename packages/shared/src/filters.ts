@@ -52,6 +52,8 @@ export type ProgramSort = 'relevance' | 'name' | 'duration_asc' | 'university';
 
 export interface ProgramFilters {
   query: string;
+  /** Страны (коды ISO), пусто — все. */
+  countries: string[];
   levels: StudyLevel[];
   fields: string[];
   languages: TeachingLanguage[];
@@ -66,6 +68,7 @@ export interface ProgramFilters {
 
 export const EMPTY_PROGRAM_FILTERS: ProgramFilters = {
   query: '',
+  countries: [],
   levels: [],
   fields: [],
   languages: [],
@@ -79,6 +82,7 @@ export const EMPTY_PROGRAM_FILTERS: ProgramFilters = {
 
 export function countActiveProgramFilters(f: ProgramFilters): number {
   return (
+    (f.countries?.length ?? 0) +
     f.levels.length +
     f.fields.length +
     f.languages.length +
@@ -96,6 +100,7 @@ function inList<T>(list: T[], value: T): boolean {
 
 export function filterPrograms(programs: ProgramWithUniversity[], f: ProgramFilters): ProgramWithUniversity[] {
   const scored = programs
+    .filter((p) => inList(f.countries ?? [], p.university.country_code ?? 'IT'))
     .filter((p) => inList(f.levels, p.level))
     .filter((p) => f.fields.length === 0 || p.fields.some((x) => f.fields.includes(x)))
     .filter((p) => f.languages.length === 0 || (p.language != null && f.languages.includes(p.language)) || (p.language === 'en_it' && f.languages.some((l) => l === 'en' || l === 'it')))
@@ -133,15 +138,18 @@ export function filterPrograms(programs: ProgramWithUniversity[], f: ProgramFilt
 
 export interface UniversityFilters {
   query: string;
+  /** Страны (коды ISO), пусто — все. */
+  countries?: string[];
   cities: string[];
   regions: string[];
   types: PublicPrivate[];
 }
 
-export const EMPTY_UNIVERSITY_FILTERS: UniversityFilters = { query: '', cities: [], regions: [], types: [] };
+export const EMPTY_UNIVERSITY_FILTERS: UniversityFilters = { query: '', countries: [], cities: [], regions: [], types: [] };
 
 export function filterUniversities(list: University[], f: UniversityFilters): University[] {
   return list
+    .filter((u) => inList(f.countries ?? [], u.country_code ?? 'IT'))
     .filter((u) => inList(f.cities, u.city))
     .filter((u) => inList(f.regions, u.region))
     .filter((u) => inList(f.types, u.public_private))

@@ -15,6 +15,7 @@ const ITEMS: Item[] = [
   { href: '/admin/universities', icon: 'business-outline', title: 'Университеты', text: 'Добавление, фото, логотипы, описание', table: 'universities' },
   { href: '/admin/programs', icon: 'book-outline', title: 'Программы', text: 'Специальности и стоимость по годам', table: 'degree_programs' },
   { href: '/admin/deadlines', icon: 'calendar-outline', title: 'Дедлайны', text: 'Сроки подачи и стипендий', table: 'admission_deadlines' },
+  { href: '/admin/country-sections', icon: 'earth-outline', title: 'Страны: разделы', text: 'Поступление, стоимость, виза и источники по странам', table: 'country_sections' },
   { href: '/admin/rules', icon: 'book-outline', title: 'Общие правила', text: 'Ориентиры по поступлению, визе и стоимости', table: 'admission_rules' },
   { href: '/admin/visa-sections', icon: 'airplane-outline', title: 'Виза: шаги', text: 'Пошаговая инструкция по визе и переезду', table: 'visa_sections' },
   { href: '/admin/visa-missions', icon: 'flag-outline', title: 'Виза: посольства', text: 'Куда подавать по странам проживания', table: 'visa_missions' },

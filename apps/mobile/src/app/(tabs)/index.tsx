@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { buildSuggestions, COUNTRIES, FIELDS, type StudyLevel } from '@uniitalia/shared';
+import { buildSuggestions, FIELDS, type StudyLevel } from '@uniitalia/shared';
+import { useCountries } from '../../lib/countries';
 import { useCatalog } from '../../lib/catalog';
 import { useFilters } from '../../lib/filters';
 import { useAuth } from '../../lib/auth';
@@ -40,6 +41,7 @@ export default function HomeScreen() {
   const catalog = useCatalog();
   const auth = useAuth();
   const notifications = useNotifications();
+  const countries = useCountries();
   const { setTab, setProgramFilters, setUniversityFilters } = useFilters();
   const [query, setQuery] = useState('');
 
@@ -59,6 +61,7 @@ export default function HomeScreen() {
     setProgramFilters((prev) => ({
       ...prev,
       query: patch.query ?? '',
+      countries: [],
       levels: patch.levels ?? [],
       languages: patch.languages ?? [],
       fields: patch.fields ?? [],
@@ -73,7 +76,7 @@ export default function HomeScreen() {
   };
 
   const searchUniversitiesInCity = (city: string) => {
-    setUniversityFilters({ query: '', cities: [city], regions: [], types: [] });
+    setUniversityFilters({ query: '', countries: [], cities: [city], regions: [], types: [] });
     setTab('universities');
     router.navigate('/search');
   };
@@ -167,7 +170,7 @@ export default function HomeScreen() {
         {/* 5. Выбор страны */}
         <Section title="Куда поступаем?">
           <View style={styles.grid3}>
-            {COUNTRIES.map((c) => (
+            {countries.map((c) => (
               <Pressable
                 key={c.code}
                 onPress={() => router.push({ pathname: '/country/[code]', params: { code: c.code.toLowerCase() } } as never)}
@@ -232,7 +235,7 @@ export default function HomeScreen() {
 
         <RulesHome />
 
-        <Section title={s.home.popularUniversities} action={{ title: s.common.showAll, onPress: () => { setUniversityFilters({ query: '', cities: [], regions: [], types: [] }); setTab('universities'); router.navigate('/search'); } }}>
+        <Section title={s.home.popularUniversities} action={{ title: s.common.showAll, onPress: () => { setUniversityFilters({ query: '', countries: [], cities: [], regions: [], types: [] }); setTab('universities'); router.navigate('/search'); } }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.bleedContent}>
             {featured.map((u) => (
               <UniversityCard key={u.id} university={u} variant="tile" />
