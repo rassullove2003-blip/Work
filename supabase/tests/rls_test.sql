@@ -229,6 +229,19 @@ select pg_temp.expect_error($$insert into public.consultation_requests (name, co
 reset role;
 select pg_temp.check((select count(*) from public.consultation_requests where contact = '+77010000000' and status = 'new' and staff_note is null) = 3, 'гость не задаёт статус и заметку');
 
+-- Страны и разделы стран
+select pg_temp.as_user(null);
+select pg_temp.check((select count(*) from public.countries) = 9, 'гость видит 9 стран');
+select pg_temp.check((select country_code from public.universities limit 1) = 'IT', 'существующие вузы привязаны к Италии');
+select pg_temp.expect_error($$insert into public.countries (code, name_ru, name_en, status) values ('NL', 'Нидерланды', 'Netherlands', 'published')$$, 'гость не добавляет страны');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$insert into public.country_sections (country_code, key, title_ru, body_ru, status) values ('FR', 'overview', 'Обзор', 'текст', 'published')$$, 'студент не пишет разделы стран');
+reset role;
+insert into public.country_sections (country_code, key, title_ru, body_ru, status) values ('FR', 'overview', 'Черновик', 'текст', 'draft');
+select pg_temp.as_user(null);
+select pg_temp.check((select count(*) from public.country_sections where country_code = 'FR') = 0, 'черновики разделов стран не видны гостям');
+reset role;
+
 -- Удаление аккаунта каскадно удаляет личные данные
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.delete_my_account();
