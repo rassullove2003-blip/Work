@@ -119,14 +119,19 @@ export interface Requirement {
 }
 
 export type ApplicationStatus =
-  | 'choosing'
-  | 'collecting_documents'
+  | 'saved'
+  | 'not_started'
+  | 'preparing_documents'
   | 'documents_ready'
-  | 'exam_registered'
-  | 'exam_passed'
-  | 'application_sent'
-  | 'awaiting_decision'
-  | 'admitted'
-  | 'visa_preparation'
-  | 'visa_received'
-  | 'completed';
+  | 'fee_pending'
+  | 'fee_paid'
+  | 'ready_to_submit'
+  | 'submitted'
+  | 'under_review'
+  | 'interview_required'
+  | 'conditionally_accepted'
+  | 'accepted'
+  | 'rejected'
+  | 'enrolled';
+
+export type VisaStatus = 'not_needed' | 'preparing' | 'appointment' | 'submitted' | 'approved' | 'refused';

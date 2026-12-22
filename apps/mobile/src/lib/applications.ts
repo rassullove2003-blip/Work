@@ -1,4 +1,4 @@
-import { APPLICANT_CATEGORIES, DEFAULT_APPLICATION_TASKS, type ApplicationStatus, type Deadline } from '@uniitalia/shared';
+import { APPLICANT_CATEGORIES, defaultApplicationTasks, type ApplicationStatus, type Deadline, type VisaStatus } from '@uniitalia/shared';
 import { supabase } from './supabase';
 
 export interface Application {
@@ -10,6 +10,9 @@ export interface Application {
   notes: string | null;
   curator_comment: string | null;
   curator_comment_at: string | null;
+  visa_status: VisaStatus | null;
+  submission_ref: string | null;
+  portal_url: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -46,6 +49,8 @@ export interface StaffApplicationRow {
   curator_comment: string | null;
   updated_at: string;
   open_tasks: number;
+  visa_status: VisaStatus | null;
+  submission_ref: string | null;
 }
 
 function db() {
@@ -76,7 +81,7 @@ export async function listMyApplications(userId: string): Promise<{ apps: Applic
  * Создаёт заявку и чек-лист: общие шаги + опубликованные сроки программы
  * (с датами — чтобы они попали в «ближайший срок»).
  */
-export async function createApplication(userId: string, programId: string, academicYear: string, deadlines: Deadline[]): Promise<string> {
+export async function createApplication(userId: string, programId: string, academicYear: string, deadlines: Deadline[], countryCode?: string | null): Promise<string> {
   const { data, error } = await db()
     .from('student_applications')
     .insert({ user_id: userId, program_id: programId, academic_year: academicYear })
@@ -90,7 +95,7 @@ export async function createApplication(userId: string, programId: string, acade
       title: `Срок: ${d.title_ru} (${APPLICANT_CATEGORIES[d.applicant_category]})`,
       due_date: d.ends_at.slice(0, 10),
     })),
-    ...DEFAULT_APPLICATION_TASKS.map((title) => ({ application_id: id, title })),
+    ...defaultApplicationTasks(countryCode).map((title) => ({ application_id: id, title })),
   ];
   const t = await db().from('application_tasks').insert(tasks);
   fail(t.error, 'Программа добавлена, но не удалось создать чек-лист');
@@ -108,7 +113,10 @@ export async function getApplication(id: string): Promise<{ app: Application; ta
   return { app: a.data as Application, tasks: (t.data ?? []) as ApplicationTask[], events: (e.data ?? []) as ApplicationEvent[] };
 }
 
-export async function updateApplication(id: string, patch: Partial<Pick<Application, 'status' | 'notes' | 'curator_comment' | 'academic_year'>>) {
+export async function updateApplication(
+  id: string,
+  patch: Partial<Pick<Application, 'status' | 'notes' | 'curator_comment' | 'academic_year' | 'visa_status' | 'submission_ref' | 'portal_url'>>,
+) {
   const { error } = await db().from('student_applications').update(patch).eq('id', id);
   fail(error, 'Не удалось сохранить');
 }

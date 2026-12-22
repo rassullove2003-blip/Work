@@ -1,20 +1,36 @@
 import React, { useCallback, useState } from 'react';
 import { Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { DOCUMENT_CATEGORIES, DOCUMENT_MIME_TYPES, type DocumentCategory } from '@uniitalia/shared';
+import { DOCUMENT_CATEGORIES, DOCUMENT_MIME_TYPES, documentsReadiness, type DocumentCategory } from '@uniitalia/shared';
 import { useAuth } from '../lib/auth';
 import { useStaff } from '../lib/staff';
-import { addDocument, listDocuments, staffDocuments, type StudentDocument } from '../lib/documents';
+import { addDocument, addMissingDocument, listDocuments, staffDocuments, type StudentDocument } from '../lib/documents';
 import { pickFile, type PickSource } from '../lib/files';
 import { notify } from '../lib/links';
 import { DocumentCard } from '../components/DocumentCard';
 import { Button, EmptyState, FilterChip, FormField, LoadingState, Notice, ScreenHeader, Section, ui } from '../components/ui';
-import { spacing } from '../theme';
+import { ProgressBar } from '../components/ApplicationCard';
+import { colors, font, spacing } from '../theme';
 
 function UploadForm({ userId, onDone }: { userId: string; onDone: () => void }) {
   const [category, setCategory] = useState<DocumentCategory | null>(null);
   const [title, setTitle] = useState('');
-  const [busy, setBusy] = useState<PickSource | null>(null);
+  const [busy, setBusy] = useState<PickSource | 'missing' | null>(null);
+
+  const addPlaceholder = async () => {
+    if (!category) return notify('Выберите тип документа');
+    setBusy('missing');
+    try {
+      await addMissingDocument(userId, category, title);
+      setTitle('');
+      setCategory(null);
+      onDone();
+    } catch (e) {
+      notify('Не удалось добавить', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const upload = async (source: PickSource) => {
     if (!category) return notify('Выберите тип документа');
@@ -38,7 +54,7 @@ function UploadForm({ userId, onDone }: { userId: string; onDone: () => void }) 
       <Text style={ui.muted}>1. Выберите тип документа</Text>
       <View style={ui.wrap}>
         {DOCUMENT_CATEGORIES.map((c) => (
-          <FilterChip key={c.id} label={c.ru} selected={category === c.id} onPress={() => setCategory(category === c.id ? null : c.id)} />
+          <FilterChip key={c.id} label={c.hint ? `${c.ru} (${c.hint})` : c.ru} selected={category === c.id} onPress={() => setCategory(category === c.id ? null : c.id)} />
         ))}
       </View>
       <FormField label="2. Название (необязательно)" value={title} onChangeText={setTitle} placeholder="Например: Аттестат с переводом" maxLength={200} testID="document-title" />
@@ -47,7 +63,22 @@ function UploadForm({ userId, onDone }: { userId: string; onDone: () => void }) 
         {Platform.OS !== 'web' ? <Button title="Сфотографировать" icon="camera-outline" variant="secondary" onPress={() => upload('camera')} loading={busy === 'camera'} disabled={!category} /> : null}
         <Button title="Выбрать фото" icon="images-outline" variant="outline" onPress={() => upload('gallery')} loading={busy === 'gallery'} disabled={!category} />
         <Button title="Выбрать файл (PDF)" icon="document-outline" variant="outline" onPress={() => upload('file')} loading={busy === 'file'} disabled={!category} testID="document-upload-file" />
+        <Button title="Файла пока нет — добавить в список" icon="list-outline" variant="ghost" onPress={addPlaceholder} loading={busy === 'missing'} disabled={!category} testID="document-add-missing" />
       </View>
+    </View>
+  );
+}
+
+function Readiness({ docs }: { docs: StudentDocument[] }) {
+  const r = documentsReadiness(docs);
+  return (
+    <View style={[ui.card, { gap: spacing.sm, marginTop: spacing.lg }]} testID="documents-readiness">
+      <View style={[ui.row, { justifyContent: 'space-between' }]}>
+        <Text style={ui.h3}>Готовность документов</Text>
+        <Text style={{ ...font.bodyBold, color: colors.text }}>{r.percent}%</Text>
+      </View>
+      <ProgressBar value={r.percent} />
+      <Text style={ui.muted}>Принято куратором: {r.ready} из {r.total}</Text>
     </View>
   );
 }
@@ -99,7 +130,9 @@ export default function DocumentsScreen() {
           </>
         )}
 
-        <Section title={docs ? `Загружено: ${docs.length}` : 'Документы'}>
+        {docs && docs.length ? <Readiness docs={docs} /> : null}
+
+        <Section title={docs ? `Документы: ${docs.length}` : 'Документы'}>
           {error ? (
             <Notice tone="warning" text={error} />
           ) : !docs ? (

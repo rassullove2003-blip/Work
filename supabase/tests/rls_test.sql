@@ -143,7 +143,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 insert into public.student_applications (user_id, program_id, academic_year)
   select auth.uid(), id, '2027/2028' from public.degree_programs where slug = 'unibo-economics-finance';
 insert into public.application_tasks (application_id, title) select id, 'Подготовить IELTS' from public.student_applications;
-update public.student_applications set status = 'collecting_documents', notes = 'моя заметка', curator_comment = 'подделка';
+update public.student_applications set status = 'preparing_documents', notes = 'моя заметка', curator_comment = 'подделка';
 select pg_temp.check((select curator_comment from public.student_applications) is null, 'студент не может писать комментарий куратора');
 select pg_temp.check((select count(*) from public.application_events) = 2, 'история статусов ведётся');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
@@ -167,9 +167,9 @@ insert into public.chat_messages (student_id, body, from_staff) values (auth.uid
 select pg_temp.check((select from_staff from public.chat_messages) = false, 'студент не может выдать себя за куратора');
 select pg_temp.check((select last_message_preview from public.chat_threads) = 'Здравствуйте, вопрос по визе', 'ветка чата создаётся');
 insert into public.student_documents (user_id, category, title, status, storage_path, file_name, mime_type, size_bytes)
-  values (auth.uid(), 'passport', 'Паспорт', 'ready', auth.uid() || '/passport.pdf', 'passport.pdf', 'application/pdf', 1000);
+  values (auth.uid(), 'passport', 'Паспорт', 'approved', auth.uid() || '/passport.pdf', 'passport.pdf', 'application/pdf', 1000);
 select pg_temp.check((select status::text from public.student_documents) = 'uploaded', 'студент не может сам принять документ');
-update public.student_documents set status = 'ready', staff_comment = 'подделка';
+update public.student_documents set status = 'approved', staff_comment = 'подделка';
 select pg_temp.check((select status::text from public.student_documents) = 'uploaded' and (select staff_comment from public.student_documents) is null, 'студент не меняет статус проверки');
 reset role;
 select pg_temp.check((select count(*) from public.notifications where kind = 'chat' and user_id = '00000000-0000-0000-0000-00000000000a') = 1, 'куратор получил уведомление о сообщении');
@@ -184,11 +184,12 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select count(*) from public.staff_chats()) = 1, 'куратор видит список чатов');
 select pg_temp.check((select unread from public.staff_chats()), 'новое сообщение студента отмечено непрочитанным');
 insert into public.chat_messages (student_id, body) values ('00000000-0000-0000-0000-00000000000b', 'Ответ куратора');
-update public.student_documents set status = 'needs_changes', staff_comment = 'Нужен разворот с фото', file_name = 'взлом';
+update public.student_documents set status = 'correction_required', staff_comment = 'Нужен разворот с фото', file_name = 'взлом';
 select pg_temp.check((select count(*) from public.staff_documents(null)) = 1, 'куратор видит документы студентов');
 reset role;
 select pg_temp.check((select from_staff from public.chat_messages where body = 'Ответ куратора'), 'ответ куратора помечен');
-select pg_temp.check((select file_name from public.student_documents) = 'passport.pdf' and (select status::text from public.student_documents) = 'needs_changes', 'куратор меняет только статус документа');
+select pg_temp.check((select file_name from public.student_documents) = 'passport.pdf' and (select status::text from public.student_documents) = 'correction_required', 'куратор меняет только статус документа');
+select pg_temp.check((select count(*) from public.document_reviews) = 2 and (select comment from public.document_reviews order by id desc limit 1) = 'Нужен разворот с фото' and (select by_staff from public.document_reviews order by id desc limit 1), 'история проверок документа ведётся');
 select pg_temp.check((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-00000000000b' and kind in ('chat', 'document')) = 2, 'студент получил уведомления о сообщении и проверке');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select public.mark_chat_read();
@@ -196,6 +197,22 @@ select public.mark_notifications_read();
 select pg_temp.check((select count(*) from public.notifications where read_at is null) = 0, 'уведомления отмечаются прочитанными');
 reset role;
 delete from public.admin_users where user_id = '00000000-0000-0000-0000-00000000000a';
+
+-- Этап 3: профиль, пункт чек-листа без файла, история проверок видна только владельцу
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update public.student_profiles set gpa = '4.5 / 5', graduation_year = 2026, preferred_countries = '{IT,HU}', needs_scholarship = true,
+  tests = '[{"type":"IELTS","score":"6.5"}]', achievements = '[{"kind":"olympiad","title":"Областная олимпиада по математике"}]' where user_id = auth.uid();
+select pg_temp.check((select gpa from public.student_profiles) = '4.5 / 5' and (select jsonb_array_length(tests) from public.student_profiles) = 1, 'студент заполняет расширенный профиль');
+select pg_temp.expect_error($$update public.student_profiles set tests = '{"a":1}' where user_id = auth.uid()$$, 'тесты в профиле — только список');
+insert into public.student_documents (user_id, category, title) values (auth.uid(), 'language_certificate', 'IELTS');
+select pg_temp.check((select status::text from public.student_documents where category = 'language_certificate') = 'missing', 'документ без файла — «нет документа»');
+update public.student_documents set storage_path = auth.uid() || '/ielts.pdf', file_name = 'ielts.pdf', mime_type = 'application/pdf', size_bytes = 500 where category = 'language_certificate';
+select pg_temp.check((select status::text from public.student_documents where category = 'language_certificate') = 'uploaded', 'после загрузки файла — «загружен»');
+select pg_temp.check((select count(*) from public.document_reviews) >= 4, 'студент видит историю своих документов');
+select pg_temp.expect_error($$insert into public.student_documents (user_id, category, title) values (auth.uid(), 'universitaly', 'x')$$, 'старые категории документов больше не принимаются');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.document_reviews) = 0, 'чужой студент не видит историю проверок');
+reset role;
 
 -- Напоминания о дедлайнах
 reset role;

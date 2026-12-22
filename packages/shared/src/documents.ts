@@ -1,45 +1,66 @@
 /** Документы студента: категории и статусы проверки (значения совпадают с базой). */
 
 export type DocumentCategory =
-  | 'passport' | 'school_certificate' | 'diploma' | 'transcript' | 'ielts' | 'italian_certificate' | 'motivation_letter'
-  | 'recommendation' | 'cv' | 'portfolio' | 'cimea' | 'declaration_of_value' | 'universitaly' | 'financial'
-  | 'scholarship' | 'visa' | 'other';
+  | 'passport' | 'high_school_diploma' | 'bachelor_diploma' | 'master_diploma' | 'transcript' | 'language_certificate'
+  | 'admission_test' | 'motivation_letter' | 'recommendation' | 'cv' | 'portfolio' | 'apostille' | 'certified_translation'
+  | 'cimea_dov' | 'financial' | 'scholarship' | 'visa' | 'other';
 
-export const DOCUMENT_CATEGORIES: { id: DocumentCategory; ru: string }[] = [
+export const DOCUMENT_CATEGORIES: { id: DocumentCategory; ru: string; hint?: string }[] = [
   { id: 'passport', ru: 'Паспорт' },
-  { id: 'school_certificate', ru: 'Аттестат' },
-  { id: 'diploma', ru: 'Диплом' },
-  { id: 'transcript', ru: 'Приложение с оценками' },
-  { id: 'ielts', ru: 'Сертификат по английскому (IELTS/TOEFL)' },
-  { id: 'italian_certificate', ru: 'Сертификат по итальянскому' },
+  { id: 'high_school_diploma', ru: 'Аттестат' },
+  { id: 'bachelor_diploma', ru: 'Диплом бакалавра' },
+  { id: 'master_diploma', ru: 'Диплом магистра' },
+  { id: 'transcript', ru: 'Выписка оценок (транскрипт)' },
+  { id: 'language_certificate', ru: 'Языковой сертификат', hint: 'IELTS, TOEFL и другие' },
+  { id: 'admission_test', ru: 'Результаты вступительных тестов', hint: 'SAT, TOLC, CEnT-S, GRE, GMAT' },
   { id: 'motivation_letter', ru: 'Мотивационное письмо' },
   { id: 'recommendation', ru: 'Рекомендательное письмо' },
   { id: 'cv', ru: 'Резюме (CV)' },
   { id: 'portfolio', ru: 'Портфолио' },
-  { id: 'cimea', ru: 'CIMEA' },
-  { id: 'declaration_of_value', ru: 'Dichiarazione di valore' },
-  { id: 'universitaly', ru: 'Universitaly' },
+  { id: 'apostille', ru: 'Апостиль' },
+  { id: 'certified_translation', ru: 'Заверенный перевод' },
+  { id: 'cimea_dov', ru: 'CIMEA / Dichiarazione di valore', hint: 'для Италии' },
   { id: 'financial', ru: 'Финансовые документы' },
-  { id: 'scholarship', ru: 'Документы для стипендии (ISEE и др.)' },
+  { id: 'scholarship', ru: 'Документы для стипендии' },
   { id: 'visa', ru: 'Документы для визы' },
   { id: 'other', ru: 'Другое' },
 ];
 
 export const DOCUMENT_CATEGORY_LABELS = Object.fromEntries(DOCUMENT_CATEGORIES.map((c) => [c.id, c.ru])) as Record<DocumentCategory, string>;
 
-export type DocumentStatus = 'not_uploaded' | 'uploaded' | 'needs_translation' | 'check_apostille' | 'needs_changes' | 'ready';
+export type DocumentStatus = 'missing' | 'uploaded' | 'under_review' | 'correction_required' | 'approved' | 'expired' | 'not_required';
 
-/** Статусы, которые может поставить куратор (по порядку на экране). */
-export const DOCUMENT_REVIEW_STATUSES: { id: DocumentStatus; ru: string; tone: 'info' | 'warning' | 'danger' | 'success' }[] = [
-  { id: 'uploaded', ru: 'На проверке', tone: 'info' },
-  { id: 'needs_changes', ru: 'Нужно исправить', tone: 'danger' },
-  { id: 'needs_translation', ru: 'Нужен перевод', tone: 'warning' },
-  { id: 'check_apostille', ru: 'Проверьте апостиль', tone: 'warning' },
-  { id: 'ready', ru: 'Принят', tone: 'success' },
+export const DOCUMENT_STATUSES: { id: DocumentStatus; ru: string; tone: 'info' | 'warning' | 'danger' | 'success' | 'muted' }[] = [
+  { id: 'missing', ru: 'Нет документа', tone: 'warning' },
+  { id: 'uploaded', ru: 'Загружен', tone: 'info' },
+  { id: 'under_review', ru: 'На проверке', tone: 'info' },
+  { id: 'correction_required', ru: 'Нужно исправить', tone: 'danger' },
+  { id: 'approved', ru: 'Принят', tone: 'success' },
+  { id: 'expired', ru: 'Истёк срок', tone: 'danger' },
+  { id: 'not_required', ru: 'Не нужен', tone: 'muted' },
 ];
 
+/** Статусы, которые может поставить куратор (все, кроме «Загружен» — его ставит сама загрузка). */
+export const DOCUMENT_REVIEW_STATUSES = DOCUMENT_STATUSES.filter((s) => s.id !== 'uploaded');
+
 export function documentStatusInfo(status: string) {
-  return DOCUMENT_REVIEW_STATUSES.find((s) => s.id === status) ?? { id: status as DocumentStatus, ru: 'Не загружен', tone: 'info' as const };
+  return DOCUMENT_STATUSES.find((s) => s.id === status) ?? DOCUMENT_STATUSES[0];
+}
+
+/**
+ * Итоговый статус с учётом срока действия: если срок прошёл, а документ не «не нужен», — «Истёк срок».
+ * Сравнение по дате (YYYY-MM-DD), без часовых поясов.
+ */
+export function effectiveDocumentStatus(status: DocumentStatus, validUntil: string | null | undefined, today = new Date().toISOString().slice(0, 10)): DocumentStatus {
+  if (validUntil && validUntil < today && status !== 'not_required' && status !== 'missing') return 'expired';
+  return status;
+}
+
+/** Готовность комплекта: принятые / все нужные (без «не нужен»). */
+export function documentsReadiness(docs: { status: DocumentStatus; valid_until?: string | null }[]): { ready: number; total: number; percent: number } {
+  const needed = docs.filter((d) => d.status !== 'not_required');
+  const ready = needed.filter((d) => effectiveDocumentStatus(d.status, d.valid_until) === 'approved').length;
+  return { ready, total: needed.length, percent: needed.length ? Math.round((ready / needed.length) * 100) : 0 };
 }
 
 /** Допустимые файлы: как в хранилище (до 10 МБ). */

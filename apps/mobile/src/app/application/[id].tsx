@@ -2,7 +2,10 @@ import React, { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { APPLICATION_STATUS_LABELS, APPLICATION_STATUSES, applicationProgress, type ApplicationStatus } from '@uniitalia/shared';
+import {
+  APPLICATION_STATUS_LABELS, APPLICATION_STATUSES, RESULT_STATUSES, VISA_STATUSES, applicationProgress, formatDateRu,
+  nextStepHint, parseDateInput, type ApplicationStatus, type VisaStatus,
+} from '@uniitalia/shared';
 import { useAuth } from '../../lib/auth';
 import { useStaff } from '../../lib/staff';
 import { useCatalog } from '../../lib/catalog';
@@ -19,12 +22,11 @@ import {
   type ApplicationTask,
   type StaffApplicationRow,
 } from '../../lib/applications';
-import { confirmAction, notify } from '../../lib/links';
+import { confirmAction, notify, openOfficial } from '../../lib/links';
 import { ProgressBar } from '../../components/ApplicationCard';
-import { Button, EmptyState, LoadingState, Notice, ScreenHeader, Section, ui } from '../../components/ui';
+import { Button, EmptyState, FilterChip, LoadingState, Notice, ScreenHeader, Section, ui } from '../../components/ui';
 import { colors, font, radius, spacing } from '../../theme';
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default function ApplicationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +39,8 @@ export default function ApplicationScreen() {
   const [comment, setComment] = useState('');
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDate, setTaskDate] = useState('');
+  const [submissionRef, setSubmissionRef] = useState('');
+  const [portalUrl, setPortalUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +51,8 @@ export default function ApplicationScreen() {
       if (d) {
         setNotes(d.app.notes ?? '');
         setComment(d.app.curator_comment ?? '');
+        setSubmissionRef(d.app.submission_ref ?? '');
+        setPortalUrl(d.app.portal_url ?? '');
       }
       setError(null);
     } catch (e) {
@@ -107,12 +113,21 @@ export default function ApplicationScreen() {
   const submitTask = () => {
     const title = taskTitle.trim();
     if (!title) return notify('Введите название задачи');
-    if (taskDate.trim() && (!DATE_RE.test(taskDate.trim()) || isNaN(Date.parse(taskDate.trim())))) return notify('Дата пишется так: 2027-03-31');
+    const due = parseDateInput(taskDate);
+    if (due === undefined) return notify('Дата пишется так: 31.03.2027');
     run(async () => {
-      await addTask(app.id, title, taskDate.trim() || null);
+      await addTask(app.id, title, due);
       setTaskTitle('');
       setTaskDate('');
     });
+  };
+
+  const setVisa = (v: VisaStatus) => run(() => updateApplication(app.id, { visa_status: app.visa_status === v ? null : v }));
+
+  const saveSubmission = () => {
+    const url = portalUrl.trim();
+    if (url && !/^https?:\/\//i.test(url)) return notify('Ссылка должна начинаться с https://');
+    run(() => updateApplication(app.id, { submission_ref: submissionRef.trim() || null, portal_url: url || null }), 'Сохранено');
   };
 
   const remove = async () => {
@@ -164,6 +179,11 @@ export default function ApplicationScreen() {
           <ProgressBar value={progress} />
         </Pressable>
 
+        <View style={[ui.card, { marginTop: spacing.md, gap: 4 }]} testID="next-step">
+          <Text style={styles.caption}>СЛЕДУЮЩИЙ ШАГ</Text>
+          <Text style={ui.body}>{nextStepHint(app.status)}</Text>
+        </View>
+
         {app.curator_comment && !staffMode ? (
           <View style={styles.comment} testID="curator-comment">
             <Text style={styles.caption}>КОММЕНТАРИЙ КУРАТОРА</Text>
@@ -190,7 +210,7 @@ export default function ApplicationScreen() {
         <Section title="Этапы">
           <View style={ui.card}>
             {APPLICATION_STATUSES.map((s, i) => {
-              const passed = i < currentIdx;
+              const passed = i < currentIdx && s.id !== 'rejected';
               const current = i === currentIdx;
               return (
                 <Pressable key={s.id} onPress={() => setStatus(s.id)} disabled={busy} style={styles.step} accessibilityRole="button" accessibilityState={{ selected: current }} testID={`status-${s.id}`}>
@@ -206,9 +226,32 @@ export default function ApplicationScreen() {
             <Text style={[ui.muted, { marginTop: spacing.sm }]}>Нажмите на этап, чтобы отметить, где вы сейчас.</Text>
           </View>
           <View style={{ marginTop: spacing.sm }}>
-            <Notice text="Статус ведётся вручную и не синхронизирован с университетом." />
+            <Notice text="Статус ведётся вручную и не синхронизирован с университетом. UNIGO не подаёт заявки в вузы — подача идёт через официальный портал вуза." />
           </View>
         </Section>
+
+        <Section title="Подача на портале вуза">
+          <View style={[ui.card, { gap: spacing.sm }]}>
+            <Text style={ui.muted}>Сохраните ссылку на портал вуза и номер заявки или подтверждения, когда подадите заявку. Так куратор увидит, что подача прошла.</Text>
+            <TextInput value={portalUrl} onChangeText={setPortalUrl} placeholder="Ссылка на портал вуза (https://…)" placeholderTextColor={colors.textMuted} style={styles.input} autoCapitalize="none" keyboardType="url" testID="portal-url" />
+            <TextInput value={submissionRef} onChangeText={setSubmissionRef} placeholder="Номер заявки / подтверждения" placeholderTextColor={colors.textMuted} style={styles.input} maxLength={200} testID="submission-ref" />
+            <Button title="Сохранить" variant="outline" icon="checkmark" onPress={saveSubmission} loading={busy} testID="submission-save" />
+            {app.portal_url ? <Button title="Открыть портал вуза" variant="ghost" icon="open-outline" onPress={() => openOfficial(app.portal_url)} /> : null}
+          </View>
+        </Section>
+
+        {RESULT_STATUSES.includes(app.status) || app.visa_status ? (
+          <Section title="Виза">
+            <View style={[ui.card, { gap: spacing.sm }]}>
+              <View style={ui.wrap}>
+                {VISA_STATUSES.map((v) => (
+                  <FilterChip key={v.id} label={v.ru} selected={app.visa_status === v.id} onPress={() => setVisa(v.id)} />
+                ))}
+              </View>
+              <Button title="Как получить визу" variant="ghost" icon="airplane-outline" onPress={() => router.push(program?.university.country_code && program.university.country_code !== 'IT' ? ({ pathname: '/country/[code]', params: { code: program.university.country_code } } as never) : '/visa')} />
+            </View>
+          </Section>
+        ) : null}
 
         <Section title={`Задачи (${done} из ${tasks.length})`}>
           <View style={ui.card}>
@@ -224,7 +267,7 @@ export default function ApplicationScreen() {
                     <Text style={[ui.body, t.done && { textDecorationLine: 'line-through', color: colors.textMuted }]}>{t.title}</Text>
                     {t.due_date ? (
                       <Text style={[ui.muted, overdue ? { color: colors.danger } : null]}>
-                        до {new Date(t.due_date).toLocaleDateString('ru-RU')}
+                        до {formatDateRu(t.due_date)}
                         {overdue ? ' · просрочено' : ''}
                       </Text>
                     ) : null}
@@ -237,7 +280,7 @@ export default function ApplicationScreen() {
             })}
             <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
               <TextInput value={taskTitle} onChangeText={setTaskTitle} placeholder="Новая задача" placeholderTextColor={colors.textMuted} style={styles.input} testID="task-title" />
-              <TextInput value={taskDate} onChangeText={setTaskDate} placeholder="Срок (необязательно), например 2027-03-31" placeholderTextColor={colors.textMuted} style={styles.input} keyboardType="numbers-and-punctuation" testID="task-date" />
+              <TextInput value={taskDate} onChangeText={setTaskDate} placeholder="Срок (необязательно), например 31.03.2027" placeholderTextColor={colors.textMuted} style={styles.input} keyboardType="numbers-and-punctuation" testID="task-date" />
               <Button title="Добавить задачу" variant="outline" icon="add" onPress={submitTask} loading={busy} testID="task-add" />
             </View>
           </View>

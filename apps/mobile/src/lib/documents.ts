@@ -14,6 +14,7 @@ export interface StudentDocument {
   size_bytes: number | null;
   staff_comment: string | null;
   reviewed_at: string | null;
+  valid_until: string | null;
   created_at: string;
   updated_at: string;
   // для сотрудников (RPC staff_documents)
@@ -81,6 +82,38 @@ export async function deleteDocument(doc: StudentDocument): Promise<void> {
   const { error } = await db().from('student_documents').delete().eq('id', doc.id);
   fail(error, 'Не удалось удалить документ');
   if (doc.storage_path) await removeStoredFiles('student-documents', [doc.storage_path]);
+}
+
+/** Пункт чек-листа без файла («Нет документа»): файл можно загрузить позже. */
+export async function addMissingDocument(userId: string, category: DocumentCategory, title: string): Promise<void> {
+  const { error } = await db().from('student_documents').insert({ user_id: userId, category, title: title.trim() || null });
+  fail(error, 'Не удалось добавить пункт');
+}
+
+/** Срок действия документа (паспорт, сертификат). null — без срока. */
+export async function setDocumentValidUntil(id: string, validUntil: string | null): Promise<void> {
+  const { error } = await db().from('student_documents').update({ valid_until: validUntil }).eq('id', id);
+  fail(error, 'Не удалось сохранить срок действия');
+}
+
+export interface DocumentReview {
+  id: number;
+  status: DocumentStatus;
+  comment: string | null;
+  by_staff: boolean;
+  created_at: string;
+}
+
+/** История проверок и замечаний по документу (новые сверху). */
+export async function listDocumentReviews(documentId: string): Promise<DocumentReview[]> {
+  const { data, error } = await db()
+    .from('document_reviews')
+    .select('id, status, comment, by_staff, created_at')
+    .eq('document_id', documentId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  fail(error, 'Не удалось загрузить историю');
+  return (data ?? []) as DocumentReview[];
 }
 
 /** Куратор: статус проверки и комментарий. */

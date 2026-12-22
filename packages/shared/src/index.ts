@@ -12,3 +12,4 @@ export * from './import/google';
 export * from './compare';
 export * from './legal';
 export * from './countries';
+export * from './profile';

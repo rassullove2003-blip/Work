@@ -50,7 +50,7 @@ export function AddToApplications({ program }: { program: ProgramWithUniversity 
     setBusy(true);
     try {
       const deadlines = catalog.deadlinesOfProgram(program.id);
-      const id = await createApplication(auth.userId!, program.id, defaultIntakeYear(), deadlines);
+      const id = await createApplication(auth.userId!, program.id, defaultIntakeYear(), deadlines, program.university.country_code);
       // сроки программы сразу попадают в напоминания
       await reminders.subscribeMany(deadlines.filter((d) => new Date(d.ends_at) >= new Date()).map((d) => d.id));
       setExistingId(id);

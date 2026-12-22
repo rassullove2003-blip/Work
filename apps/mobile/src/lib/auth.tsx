@@ -4,16 +4,8 @@ import { unregisterPush } from './push';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './supabase';
 
-export interface StudentProfile {
-  user_id: string;
-  full_name: string | null;
-  country: string | null;
-  citizenship: string | null;
-  education_level: string | null;
-  interested_fields: string[];
-  budget_eur: number | null;
-  target_academic_year: string | null;
-}
+import type { StudentProfile } from '@uniitalia/shared';
+export type { StudentProfile };
 
 interface AuthState {
   enabled: boolean;
