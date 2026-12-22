@@ -66,3 +66,12 @@ test('ввод даты', () => {
   assert.equal(parseDateInput('завтра'), undefined);
   assert.equal(formatDateRu('2027-03-31'), '31.03.2027');
 });
+
+import { formatPrice, linesToList, planPriceLabel } from '../src/billing';
+test('цены и отчёт', () => {
+  assert.equal(formatPrice(500), '€5');
+  assert.equal(formatPrice(150000), '€1 500');
+  assert.equal(planPriceLabel({ price_cents: 1000, billing: 'monthly' }), '€10 / мес.');
+  assert.equal(planPriceLabel({ price_cents: 150000, billing: 'one_time', access_months: 12 }), '€1 500 за 12 мес.');
+  assert.deepEqual(linesToList('- паспорт\n\n• аттестат '), ['паспорт', 'аттестат']);
+});

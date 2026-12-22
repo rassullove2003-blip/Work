@@ -22,6 +22,16 @@ interface Request {
   staff_note: string | null;
   source: string | null;
   created_at: string;
+  kind: 'consultation' | 'max';
+  age: number | null;
+  desired_level: string | null;
+  preferred_countries: string[] | null;
+  english_level: string | null;
+  budget: string | null;
+  target_year: string | null;
+  needs_scholarship: boolean | null;
+  help_types: string[] | null;
+  max_approved: boolean;
 }
 
 const STATUS: { id: Status; ru: string }[] = [
@@ -58,14 +68,45 @@ function RequestCard({ r, onChanged }: { r: Request; onChanged: () => void }) {
 
   return (
     <View style={[ui.card, { gap: spacing.sm, marginBottom: spacing.md }]} testID="consultation-card">
+      {r.kind === 'max' ? <Text style={styles.maxBadge}>ЗАЯВКА НА UNIGO MAX</Text> : null}
       <View style={[ui.row, { justifyContent: 'space-between' }]}>
-        <Text style={ui.h3}>{r.name}</Text>
+        <Text style={ui.h3}>{r.name}{r.age ? `, ${r.age}` : ''}</Text>
         <Text style={styles.small}>{new Date(r.created_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
       </View>
       <Text style={[ui.body, link && { color: colors.secondary, fontWeight: '600' }]} onPress={link ? () => Linking.openURL(link) : undefined} selectable>
         {r.contact}
       </Text>
       <Text style={ui.muted}>{[r.country, r.education_level, r.field].filter(Boolean).join(' · ') || 'Без подробностей'}</Text>
+      {r.kind === 'max' ? (
+        <View style={{ gap: 2 }}>
+          {[
+            r.desired_level && `Хочет: ${r.desired_level}`,
+            r.preferred_countries?.length && `Страны: ${r.preferred_countries.join(', ')}`,
+            r.english_level && `Английский: ${r.english_level}`,
+            r.budget && `Бюджет: ${r.budget}`,
+            r.target_year && `Год поступления: ${r.target_year}`,
+            r.needs_scholarship != null && `Стипендия: ${r.needs_scholarship ? 'нужна' : 'не нужна'}`,
+            r.help_types?.length && `Помощь: ${r.help_types.join(', ')}`,
+          ]
+            .filter(Boolean)
+            .map((t) => (
+              <Text key={String(t)} style={ui.body}>{t}</Text>
+            ))}
+          {r.user_id ? (
+            <Button
+              title={r.max_approved ? 'Оплата Max открыта студенту' : 'Одобрить — открыть оплату Max'}
+              icon={r.max_approved ? 'checkmark-circle' : 'card-outline'}
+              variant={r.max_approved ? 'ghost' : 'secondary'}
+              disabled={r.max_approved}
+              onPress={() => save({ max_approved: true, status: r.status === 'new' ? 'in_progress' : r.status })}
+              loading={busy}
+              testID="approve-max"
+            />
+          ) : (
+            <Text style={styles.small}>Гость без аккаунта: чтобы оплатить в приложении, ему нужно зарегистрироваться и отправить заявку из аккаунта.</Text>
+          )}
+        </View>
+      ) : null}
       {program ? (
         <Text style={styles.link} onPress={() => router.push({ pathname: '/program/[slug]', params: { slug: program.slug } })}>
           Программа: {program.title_original}
@@ -103,7 +144,7 @@ function Consultations() {
     if (!supabase) return;
     supabase
       .from('consultation_requests')
-      .select('id, user_id, name, country, contact, education_level, field, comment, status, staff_note, source, created_at')
+      .select('id, user_id, name, country, contact, education_level, field, comment, status, staff_note, source, created_at, kind, age, desired_level, preferred_countries, english_level, budget, target_year, needs_scholarship, help_types, max_approved')
       .order('created_at', { ascending: false })
       .limit(500)
       .then(({ data, error: e }) => {
@@ -131,7 +172,7 @@ function Consultations() {
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
           ListHeaderComponent={
             <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
-              <Notice text="Заявки из формы «Получить помощь с поступлением». Нажмите на контакт, чтобы позвонить, написать на почту или в Telegram. «В работе» отмечает вас ответственным." />
+              <Notice text="Заявки из формы «Получить помощь с поступлением» и заявки на UNIGO Max. Нажмите на контакт, чтобы позвонить, написать на почту или в Telegram. «В работе» отмечает вас ответственным." />
               <View style={ui.wrap}>
                 {STATUS.map((s) => (
                   <FilterChip key={s.id} label={`${s.ru} (${count(s.id)})`} selected={status === s.id} onPress={() => setStatus(s.id)} />
@@ -156,6 +197,7 @@ export default function ConsultationsRoute() {
 }
 
 const styles = StyleSheet.create({
+  maxBadge: { ...font.caption, color: colors.secondary },
   small: { fontSize: 12, color: colors.textMuted },
   link: { ...font.small, color: colors.secondary, fontWeight: '600' },
   comment: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md },

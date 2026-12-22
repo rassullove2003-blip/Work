@@ -22,8 +22,10 @@ const ITEMS: Item[] = [
   { href: '/admin/consultations', icon: 'mail-unread-outline', title: 'Заявки на консультацию', text: 'Форма «Получить помощь с поступлением»' },
   { href: '/admin/chats', icon: 'chatbubbles-outline', title: 'Чаты со студентами', text: 'Вопросы студентов и файлы' },
   { href: '/admin/documents', icon: 'document-text-outline', title: 'Документы студентов', text: 'Проверка загруженных документов' },
+  { href: '/admin/reviews', icon: 'clipboard-outline', title: 'Ежемесячные проверки', text: 'Отчёты для студентов Pro и Max' },
   { href: '/admin/applications', icon: 'school-outline', title: 'Заявки студентов', text: 'Поступления, этапы, комментарии и задачи' },
   { href: '/admin/import', icon: 'cloud-upload-outline', title: 'Импорт данных', text: 'Google Таблица, Excel или CSV: проверка и загрузка' },
+  { href: '/admin/billing', icon: 'card-outline', title: 'Тарифы и оплата', text: 'Stripe, цены, лимиты, выдача тарифа вручную', adminOnly: true },
   { href: '/admin/staff', icon: 'people-outline', title: 'Сотрудники', text: 'Назначение кураторов и администраторов', adminOnly: true },
 ];
 
