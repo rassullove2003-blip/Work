@@ -10,9 +10,34 @@ import { Button, EmptyState, ErrorState, LoadingState, Notice, Section, ui } fro
 import { ProgramCard, UniversityCard } from '../../components/cards';
 import { ApplicationCard } from '../../components/ApplicationCard';
 import { CabinetLinks } from '../../components/CabinetLinks';
+import { AdmissionDashboard } from '../../components/AdmissionDashboard';
 import { useCompare } from '../../lib/compare';
 import { spacing } from '../../theme';
 import { t } from '../../i18n';
+
+/** Приглашение пройти короткое знакомство (один раз, можно пропустить). */
+function OnboardingInvite() {
+  const auth = useAuth();
+  const [show, setShow] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!auth.userId) return;
+      auth
+        .loadProfile()
+        .then((p) => setShow(!p?.onboarding_done_at))
+        .catch(() => setShow(false));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [auth.userId]),
+  );
+  if (!show) return null;
+  return (
+    <View style={[ui.card, { marginTop: spacing.lg, gap: spacing.sm }]} testID="onboarding-invite">
+      <Text style={ui.h3}>Расскажите о себе — 7 коротких вопросов</Text>
+      <Text style={ui.muted}>Страны, уровень, направления, бюджет. Это поможет заполнить профиль. Можно пропустить.</Text>
+      <Button title="Начать" icon="arrow-forward" onPress={() => router.push('/onboarding' as never)} testID="onboarding-start" />
+    </View>
+  );
+}
 
 function MyApplications({ userId }: { userId: string }) {
   const catalog = useCatalog();
@@ -45,6 +70,8 @@ function MyApplications({ userId }: { userId: string }) {
   }
   return (
     <View>
+      <AdmissionDashboard apps={data.apps} tasks={data.tasks} />
+      <Text style={[ui.h3, { marginTop: spacing.xl, marginBottom: spacing.md }]}>Заявки ({data.apps.length})</Text>
       {data.apps.map((a) => {
         const p = catalog.programs.find((x) => x.id === a.program_id);
         const tasks = data.tasks.filter((x) => x.application_id === a.id);
@@ -103,7 +130,8 @@ export default function ApplicationsScreen() {
         </View>
       ) : (
         <>
-          <Section title="Мои заявки">
+          <OnboardingInvite />
+          <Section title="Моё поступление">
             <MyApplications key={refreshKey} userId={auth.userId} />
           </Section>
           <Section title="Кабинет">

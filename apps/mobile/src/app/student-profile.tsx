@@ -134,7 +134,6 @@ export default function StudentProfileScreen() {
     if (Object.keys(e).length) return notify('Проверьте поля, отмеченные красным');
     setBusy(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { user_id, onboarding_done_at, ...patch } = draft;
       await auth.saveProfile(patch);
       setBase(draft);

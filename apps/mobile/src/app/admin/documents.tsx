@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { DOCUMENT_REVIEW_STATUSES, normalize, type DocumentStatus } from '@uniitalia/shared';
+import { DOCUMENT_STATUSES, normalize, type DocumentStatus } from '@uniitalia/shared';
 import { staffDocuments, type StudentDocument } from '../../lib/documents';
 import { StaffGuard } from '../../components/admin/EditScreen';
 import { DocumentCard } from '../../components/DocumentCard';
@@ -51,14 +51,14 @@ function StaffDocuments() {
               <SearchInput placeholder="Студент или название" value={q} onChangeText={setQ} onClear={() => setQ('')} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
                 <FilterChip label="Все" selected={!status} onPress={() => setStatus(null)} />
-                {DOCUMENT_REVIEW_STATUSES.map((s) => (
+                {DOCUMENT_STATUSES.map((s) => (
                   <FilterChip key={s.id} label={s.ru} selected={status === s.id} onPress={() => setStatus(status === s.id ? null : s.id)} />
                 ))}
               </ScrollView>
               <Text style={ui.muted}>Документов: {list.length}</Text>
             </View>
           }
-          ListEmptyComponent={<EmptyState icon="document-text-outline" title="Документов нет" text={status === 'uploaded' ? 'Все документы проверены.' : undefined} />}
+          ListEmptyComponent={<EmptyState icon="document-text-outline" title="Документов нет" text={status === 'uploaded' ? 'Новых документов на проверку нет.' : undefined} />}
           renderItem={({ item }) => <DocumentCard doc={item} staff showStudent onChanged={load} />}
         />
       )}

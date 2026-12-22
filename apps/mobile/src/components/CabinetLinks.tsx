@@ -42,6 +42,7 @@ export function CabinetLinks() {
   const n = useNotifications();
   return (
     <View style={{ gap: spacing.sm }}>
+      <MenuRow icon="person-outline" title="Мой профиль" text="Образование, тесты, достижения, предпочтения" href="/student-profile" testID="open-student-profile" />
       <MenuRow icon="chatbubbles-outline" title="Чат с куратором" text="Вопросы, файлы и ответы куратора" count={n.unreadChat} href="/chat" testID="open-chat" />
       <MenuRow icon="document-text-outline" title="Мои документы" text="Загрузка и проверка документов" href="/documents" testID="open-documents" />
       <MenuRow icon="alarm-outline" title="Напоминания о сроках" text="Дедлайны, о которых мы напомним" href="/reminders" testID="open-reminders" />
