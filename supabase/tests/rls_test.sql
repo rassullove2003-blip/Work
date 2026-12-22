@@ -261,9 +261,65 @@ select pg_temp.as_user(null);
 select pg_temp.check((select count(*) from public.country_sections where country_code = 'ZZ') = 0, 'черновики разделов стран не видны гостям');
 reset role;
 
+-- Этап 4: тарифы и ограничения на сервере
+select pg_temp.as_user(null);
+select pg_temp.check((select count(*) from public.plans) = 4, 'гость видит 4 тарифа');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update public.plans set price_cents = 1 where id = 'plus';
+select pg_temp.check((select price_cents from public.plans where id = 'plus') = 500, 'студент не меняет цены');
+update public.app_settings set value = 'true' where key = 'enforce_plans';
+reset role;
+select pg_temp.check((select value from public.app_settings where key = 'enforce_plans') = 'false', 'студент не включает ограничения');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((public.my_billing() ->> 'plan') = 'free' and (public.my_billing() ->> 'enforced') = 'false', 'сводка тарифа: free, ограничения выключены');
+select pg_temp.expect_error($$insert into public.entitlements (user_id, plan, source, status) values (auth.uid(), 'max', 'admin', 'active')$$, 'студент не выдаёт себе тариф');
+select pg_temp.expect_error($$select public.admin_grant_plan(auth.uid(), 'max', 30, null)$$, 'студент не вызывает выдачу тарифа');
+select pg_temp.expect_error($$select public.user_plan(auth.uid())$$, 'user_plan закрыт для клиентов');
+reset role;
+update public.app_settings set value = 'true' where key = 'enforce_plans';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$insert into public.saved_universities (user_id, university_id) select auth.uid(), id from public.universities where slug = 'polimi'$$, 'Free: избранное недоступно при включённых ограничениях');
+select pg_temp.expect_error($$insert into public.student_documents (user_id, category, title) values (auth.uid(), 'cv', 'x')$$, 'Free: документы недоступны');
+select pg_temp.expect_error($$insert into public.chat_messages (student_id, body) values (auth.uid(), 'вопрос')$$, 'Free: чат с куратором недоступен');
+select pg_temp.expect_error($$insert into public.monthly_reviews (user_id) values (auth.uid())$$, 'Free: ежемесячная проверка недоступна');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select public.admin_grant_plan('00000000-0000-0000-0000-00000000000b', 'plus', 30, 'тест');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((public.my_billing() ->> 'plan') = 'plus', 'админ выдал Plus на 30 дней');
+insert into public.saved_universities (user_id, university_id) select auth.uid(), id from public.universities where slug = 'polimi';
+select pg_temp.check(true, 'Plus: избранное доступно');
+reset role;
+update public.plans set curator_messages_per_month = 1 where id = 'plus';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$insert into public.chat_messages (student_id, body) values (auth.uid(), 'второй вопрос')$$, 'Plus: месячный лимит сообщений куратору (уже есть сообщение)');
+select pg_temp.expect_error($$insert into public.monthly_reviews (user_id) values (auth.uid())$$, 'Plus: ежемесячная проверка недоступна');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ed');
+select pg_temp.expect_error($$update public.student_documents set status = 'approved' where user_id = '00000000-0000-0000-0000-00000000000b'$$, 'куратор не проверяет документы студента без Pro');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select public.admin_grant_plan('00000000-0000-0000-0000-00000000000b', 'pro', null, 'тест');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((public.my_billing() ->> 'plan') = 'pro', 'берётся лучший из активных тарифов');
+insert into public.monthly_reviews (user_id, student_note, document_ids)
+  select auth.uid(), 'проверьте, пожалуйста', array_agg(id) from public.student_documents;
+select pg_temp.check((select status from public.monthly_reviews where user_id = auth.uid()) = 'requested', 'Pro: запрос ежемесячной проверки');
+select pg_temp.expect_error($$insert into public.monthly_reviews (user_id) values (auth.uid())$$, 'Pro: не больше одной проверки в месяц');
+select pg_temp.expect_error($$update public.monthly_reviews set report = '{"summary":"взлом"}' where user_id = auth.uid()$$, 'студент не пишет отчёт куратора');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.monthly_reviews) = 0 and (select count(*) from public.entitlements) = 0 and (select count(*) from public.payments) = 0, 'чужие тарифы, платежи и проверки не видны');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ed');
+update public.monthly_reviews set status = 'done', report = '{"summary":"Всё готово","issues":[]}';
+update public.student_documents set status = 'approved' where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check(true, 'Pro: куратор проверяет документы');
+reset role;
+select pg_temp.check((select report ->> 'summary' from public.monthly_reviews) = 'Всё готово' and (select completed_at from public.monthly_reviews) is not null, 'студент не пишет отчёт, куратор пишет');
+select pg_temp.check((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-00000000000b' and title = 'Отчёт куратора готов') = 1, 'студент получает уведомление об отчёте');
+update public.app_settings set value = 'false' where key = 'enforce_plans';
+update public.plans set curator_messages_per_month = 5 where id = 'plus';
+
 -- Удаление аккаунта каскадно удаляет личные данные
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.delete_my_account();
 reset role;
-select pg_temp.check((select count(*) from public.saved_universities) = 0 and (select count(*) from public.student_profiles where user_id = '00000000-0000-0000-0000-00000000000a') = 0, 'удаление аккаунта удаляет личные данные');
+select pg_temp.check((select count(*) from public.saved_universities where user_id = '00000000-0000-0000-0000-00000000000a') = 0 and (select count(*) from public.student_profiles where user_id = '00000000-0000-0000-0000-00000000000a') = 0, 'удаление аккаунта удаляет личные данные');
 \echo 'ВСЕ ПРОВЕРКИ RLS ПРОЙДЕНЫ'
