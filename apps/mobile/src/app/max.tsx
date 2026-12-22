@@ -251,8 +251,8 @@ export default function MaxScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.primary, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.sm },
-  heroCaption: { ...font.caption, color: colors.secondary },
+  hero: { backgroundColor: colors.navy, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.sm },
+  heroCaption: { ...font.caption, color: colors.gold },
   heroTitle: { ...font.h2, color: '#FFFFFF' },
   heroPrice: { ...font.bodyBold, color: '#FFFFFF', fontSize: 20 },
   heroText: { ...font.body, color: '#D7E3F0' },
