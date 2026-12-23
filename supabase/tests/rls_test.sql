@@ -45,7 +45,7 @@ select pg_temp.as_user(null);
 select pg_temp.check((select count(*) from public.universities) = 40, 'гость видит 40 опубликованных университетов');
 select pg_temp.check((select count(*) from public.degree_programs where slug = 'draft-program') = 0, 'гость не видит черновики');
 select pg_temp.check((select count(*) from public.program_catalog) = 25, 'гость видит 25 программ в program_catalog');
-select pg_temp.check((select count(*) from public.scholarships) = 15, 'гость видит 15 стипендий');
+select pg_temp.check((select count(*) from public.scholarships) = 31, 'гость видит 31 стипендию (Италия + гранты других стран)');
 do $$ begin
   begin
     update public.universities set official_name = 'hacked' where slug = 'unibo';
@@ -54,6 +54,10 @@ end $$;
 select pg_temp.check((select official_name from public.universities where slug = 'unibo') <> 'hacked', 'гость не может редактировать каталог');
 insert into public.consultation_requests (name, contact, consent) values ('Гость', '+7 700 000 00 00', true);
 select pg_temp.check(true, 'гость может оставить заявку на консультацию с согласием');
+insert into public.consultation_requests (name, contact, consent, kind, test_type, target_score, study_format)
+  values ('Гость', '@ielts_student', true, 'test_prep', 'ielts', '6.5', 'online');
+select pg_temp.check(true, 'гость может записаться на подготовку к IELTS');
+select pg_temp.expect_error($$insert into public.consultation_requests (name, contact, consent, kind, test_type) values ('Гость', '@abcde', true, 'test_prep', 'gmat')$$, 'неизвестный тест отклоняется');
 do $$ begin
   insert into public.consultation_requests (name, contact, consent) values ('Гость', 'x@y.z', false);
   raise exception 'FAIL: заявка без согласия принята';
@@ -100,7 +104,7 @@ exception when raise_exception then
 end $$;
 delete from public.universities where slug = 'unibo';
 select pg_temp.check((select count(*) from public.universities where slug = 'unibo') = 1, 'куратор не может удалять университеты');
-select pg_temp.check((select count(*) from public.consultation_requests) = 1, 'куратор видит заявки на консультацию');
+select pg_temp.check((select count(*) from public.consultation_requests) = 2, 'куратор видит заявки на консультацию и подготовку к тестам');
 
 -- Админ -----------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
@@ -248,7 +252,7 @@ select pg_temp.check((select count(*) from public.consultation_requests where co
 
 -- Страны и разделы стран
 select pg_temp.as_user(null);
-select pg_temp.check((select count(*) from public.countries) = 9, 'гость видит 9 стран');
+select pg_temp.check((select count(*) from public.countries) = 10, 'гость видит 10 стран');
 select pg_temp.check((select count(*) from public.country_sections where country_code = 'FR') >= 5, 'опубликованные разделы Франции видны гостям');
 select pg_temp.check((select country_code from public.universities limit 1) = 'IT', 'существующие вузы привязаны к Италии');
 select pg_temp.expect_error($$insert into public.countries (code, name_ru, name_en, status) values ('NL', 'Нидерланды', 'Netherlands', 'published')$$, 'гость не добавляет страны');
