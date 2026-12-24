@@ -41,7 +41,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "export:web": "expo export --platform web --output-dir web-build"
+    "export:web": "expo export --platform web --output-dir web-build",
+    "export:hosting": "expo export --platform web && node scripts/fix-web-chunks.mjs dist"
   },
   "private": true
 }
