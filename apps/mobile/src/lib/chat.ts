@@ -12,6 +12,7 @@ export interface ChatMessage {
   attachment_name: string | null;
   attachment_mime: string | null;
   attachment_size: number | null;
+  category?: string | null;
   created_at: string;
 }
 
@@ -23,6 +24,15 @@ export interface StaffChatRow {
   last_message_preview: string | null;
   last_from_staff: boolean | null;
   unread: boolean;
+  status: 'open' | 'in_progress' | 'resolved';
+  category: string | null;
+  mentor_id: string | null;
+  mentor_name: string | null;
+}
+
+export interface ThreadState {
+  status: 'open' | 'in_progress' | 'resolved';
+  category: string | null;
 }
 
 function db() {
@@ -42,7 +52,7 @@ export async function loadMessages(studentId: string): Promise<ChatMessage[]> {
 }
 
 /** Отправка сообщения в чат студента (студентом или куратором). */
-export async function sendMessage(studentId: string, body: string, file?: PickedFile | null): Promise<ChatMessage> {
+export async function sendMessage(studentId: string, body: string, file?: PickedFile | null, category?: string | null): Promise<ChatMessage> {
   const stored = file ? await uploadFile('chat-attachments', studentId, file, CHAT_MIME_TYPES) : null;
   const { data, error } = await db()
     .from('chat_messages')
@@ -53,11 +63,13 @@ export async function sendMessage(studentId: string, body: string, file?: Picked
       attachment_name: stored?.name ?? null,
       attachment_mime: stored?.mime ?? null,
       attachment_size: stored?.size ?? null,
+      category: category ?? null,
     })
     .select('*')
     .single();
   if (error) {
     if (stored) await removeStoredFiles('chat-attachments', [stored.path]);
+    if (error.code === 'P0001') throw new Error(error.message);
     throw new Error(error.message.includes('row-level') ? 'Недостаточно прав.' : 'Сообщение не отправлено. Проверьте интернет и попробуйте ещё раз.');
   }
   return data as ChatMessage;
@@ -87,4 +99,23 @@ export function subscribeMessages(studentId: string, onMessage: (m: ChatMessage)
   return () => {
     client.removeChannel(channel);
   };
+}
+
+/** Статус и категория обращения (студент — своё, сотрудник — любого студента). */
+export async function loadThread(studentId: string): Promise<ThreadState | null> {
+  const { data } = await db().from('chat_threads').select('status, category').eq('student_id', studentId).maybeSingle();
+  return (data as ThreadState | null) ?? null;
+}
+
+/** Сотрудник меняет статус или категорию обращения. */
+export async function staffSetChat(studentId: string, patch: { status?: ThreadState['status']; category?: string }): Promise<void> {
+  const { error } = await db().rpc('staff_set_chat', { p_student: studentId, p_status: patch.status ?? null, p_category: patch.category ?? null });
+  if (error) throw new Error('Не удалось сохранить');
+}
+
+/** Назначенный студенту куратор (только имя). */
+export async function myMentor(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.rpc('my_mentor');
+  return (data as { name?: string } | null)?.name ?? null;
 }

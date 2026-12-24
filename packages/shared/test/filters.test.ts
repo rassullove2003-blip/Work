@@ -90,3 +90,16 @@ test('scholarship filter by country', () => {
   assert.deepEqual(filterScholarships(list, '', null, 'PL').map((s) => s.slug), ['pl-x']);
   assert.equal(filterScholarships(list, '', null, 'IT').length, seedScholarships.length);
 });
+
+test('toCsv quotes separators, quotes and new lines; round-trips through parseCsv', async () => {
+  const { toCsv, parseCsv } = await import('../src/import/readers');
+  const csv = toCsv([['Имя', 'Комментарий'], ['Анна', 'a;b "c"\nd'], ['Бек', null]]);
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.deepEqual(parseCsv(csv.slice(1)), [['Имя', 'Комментарий'], ['Анна', 'a;b "c"\nd'], ['Бек', '']]);
+});
+
+test('crmDocumentStatus picks the best status across categories', async () => {
+  const { crmDocumentStatus } = await import('../src/applications');
+  assert.equal(crmDocumentStatus({ high_school_diploma: 'uploaded', bachelor_diploma: 'approved' }, ['high_school_diploma', 'bachelor_diploma']), 'approved');
+  assert.equal(crmDocumentStatus({}, ['transcript']), null);
+});

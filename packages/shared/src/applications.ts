@@ -123,3 +123,22 @@ export function defaultIntakeYear(now = new Date()): string {
   const y = now.getFullYear() + (now.getMonth() >= 8 ? 1 : 0);
   return `${y}/${y + 1}`;
 }
+
+/** Ключевые документы для таблицы CRM (ТЗ, раздел 16) → категории загрузок. */
+export const CRM_DOCUMENT_COLUMNS: { key: string; ru: string; categories: string[] }[] = [
+  { key: 'diploma', ru: 'Аттестат / диплом', categories: ['high_school_diploma', 'bachelor_diploma', 'master_diploma'] },
+  { key: 'transcript', ru: 'Транскрипт', categories: ['transcript'] },
+  { key: 'language', ru: 'IELTS / язык', categories: ['language_certificate'] },
+  { key: 'tests', ru: 'SAT / CEnT-S / TOLC', categories: ['admission_test'] },
+  { key: 'motivation', ru: 'Мотивационное письмо', categories: ['motivation_letter'] },
+  { key: 'recommendation', ru: 'Рекомендации', categories: ['recommendation'] },
+];
+
+const DOC_RANK: Record<string, number> = { approved: 6, not_required: 5, under_review: 4, uploaded: 3, correction_required: 2, expired: 1, missing: 0 };
+
+/** Лучший статус документа среди нескольких категорий; null — не загружен. */
+export function crmDocumentStatus(statuses: Record<string, string>, categories: string[]): string | null {
+  const found = categories.map((c) => statuses[c]).filter(Boolean);
+  if (!found.length) return null;
+  return found.sort((a, b) => (DOC_RANK[b] ?? 0) - (DOC_RANK[a] ?? 0))[0];
+}

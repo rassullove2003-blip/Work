@@ -143,3 +143,15 @@ export function extractSheetId(input: string): string | null {
   if (m) return m[1];
   return /^[A-Za-z0-9_-]{20,}$/.test(s) ? s : null;
 }
+
+/**
+ * Таблица → CSV для Excel и Google Таблиц: разделитель «;» (так Excel с русской
+ * локалью сразу раскладывает столбцы), кавычки по RFC 4180, BOM для кириллицы.
+ */
+export function toCsv(rows: (string | number | boolean | null | undefined)[][], sep = ';'): string {
+  const cell = (v: string | number | boolean | null | undefined) => {
+    const s = v == null ? '' : String(v);
+    return /["\n\r;,]/.test(s) || s !== s.trim() ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n');
+}

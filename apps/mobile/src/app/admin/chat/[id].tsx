@@ -34,16 +34,28 @@ function StaffChat({ studentId }: { studentId: string }) {
         title={name}
         back
         right={
-          <Pressable
-            onPress={() => router.push({ pathname: '/documents', params: { student: studentId } })}
-            hitSlop={8}
-            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-            accessibilityRole="button"
-            accessibilityLabel="Документы студента"
-            testID="staff-chat-documents"
-          >
-            <Ionicons name="folder-open-outline" size={24} color={colors.secondary} />
-          </Pressable>
+          <View style={{ flexDirection: 'row' }}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/admin/student/[id]', params: { id: studentId } } as never)}
+              hitSlop={8}
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel="Карточка студента"
+              testID="staff-chat-student"
+            >
+              <Ionicons name="person-circle-outline" size={26} color={colors.secondary} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push({ pathname: '/documents', params: { student: studentId } })}
+              hitSlop={8}
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel="Документы студента"
+              testID="staff-chat-documents"
+            >
+              <Ionicons name="folder-open-outline" size={24} color={colors.secondary} />
+            </Pressable>
+          </View>
         }
       />
       <ChatView studentId={studentId} staffMode />
@@ -54,7 +66,7 @@ function StaffChat({ studentId }: { studentId: string }) {
 export default function StaffChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <StaffGuard title="Чат">
+    <StaffGuard title="Чат" students>
       <StaffChat studentId={String(id)} />
     </StaffGuard>
   );

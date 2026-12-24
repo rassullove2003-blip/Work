@@ -353,7 +353,7 @@ function Consultations() {
 
 export default function ConsultationsRoute() {
   return (
-    <StaffGuard title="Заявки на консультацию">
+    <StaffGuard title="Заявки на консультацию" students>
       <Consultations />
     </StaffGuard>
   );

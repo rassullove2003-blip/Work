@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CHAT_MIME_TYPES, formatBytes } from '@uniitalia/shared';
-import { loadMessages, markChatRead, sendMessage, subscribeMessages, type ChatMessage } from '../lib/chat';
+import { CHAT_CATEGORIES, CHAT_CATEGORY_LABELS, CHAT_MIME_TYPES, CHAT_STATUS_LABELS, formatBytes } from '@uniitalia/shared';
+import { loadMessages, loadThread, markChatRead, sendMessage, staffSetChat, subscribeMessages, type ChatMessage, type ThreadState } from '../lib/chat';
 import { openStoredFile, pickFile, type PickedFile, type PickSource } from '../lib/files';
 import { notify } from '../lib/links';
 import { useNotifications } from '../lib/notifications';
-import { EmptyState, LoadingState, ui, type IconName } from './ui';
+import { EmptyState, FilterChip, LoadingState, ui, type IconName } from './ui';
 import { colors, font, HIT, radius, spacing } from '../theme';
 
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -44,6 +44,7 @@ function Bubble({ m, own, otherLabel }: { m: ChatMessage; own: boolean; otherLab
     <View style={[styles.bubbleRow, own ? { justifyContent: 'flex-end' } : null]}>
       <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
         {!own ? <Text style={styles.sender}>{otherLabel}</Text> : null}
+        {m.category ? <Text style={[styles.meta, own && styles.metaOwn]}>Тема: {CHAT_CATEGORY_LABELS[m.category] ?? m.category}</Text> : null}
         {m.attachment_path ? <Attachment m={m} own={own} /> : null}
         {m.body ? (
           <Text style={[ui.body, own && { color: '#fff' }]} selectable>
@@ -65,7 +66,92 @@ const SOURCES: { id: PickSource; icon: IconName; label: string }[] = [
 /**
  * Переписка студента с кураторами. staffMode: смотрит сотрудник (свои сообщения — от сотрудников).
  */
-export function ChatView({ studentId, staffMode = false, intro }: { studentId: string; staffMode?: boolean; intro?: string }) {
+const STATUS_TONE: Record<ThreadState['status'], { bg: string; fg: string }> = {
+  open: { bg: '#FFF4DB', fg: '#8A5A00' },
+  in_progress: { bg: colors.secondarySoft, fg: colors.secondary },
+  resolved: { bg: '#E3F5EA', fg: '#1E7A46' },
+};
+
+/** Статус и тема обращения. Студент выбирает тему следующего вопроса; сотрудник меняет статус и тему. */
+function ThreadBar({
+  studentId,
+  staffMode,
+  thread,
+  category,
+  onCategory,
+  onChanged,
+  mentorName,
+}: {
+  studentId: string;
+  staffMode: boolean;
+  thread: ThreadState | null;
+  category: string | null;
+  onCategory: (c: string | null) => void;
+  onChanged: () => void;
+  mentorName?: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const save = async (patch: { status?: ThreadState['status']; category?: string }) => {
+    try {
+      await staffSetChat(studentId, patch);
+      onChanged();
+    } catch (e) {
+      notify('Не сохранено', (e as Error).message);
+    }
+  };
+  const tone = thread ? STATUS_TONE[thread.status] : null;
+  const shownCategory = staffMode ? thread?.category : category;
+  return (
+    <View style={styles.bar}>
+      <Pressable onPress={() => setOpen((v) => !v)} style={styles.barHead} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="chat-thread-bar">
+        {thread && tone ? (
+          <View style={[styles.status, { backgroundColor: tone.bg }]}>
+            <Text style={[styles.statusText, { color: tone.fg }]}>{CHAT_STATUS_LABELS[thread.status]}</Text>
+          </View>
+        ) : null}
+        <Text style={[ui.muted, { flex: 1 }]} numberOfLines={1}>
+          {shownCategory ? `Тема: ${CHAT_CATEGORY_LABELS[shownCategory] ?? shownCategory}` : staffMode ? 'Тема не выбрана' : 'Выберите тему вопроса'}
+          {!staffMode && mentorName ? ` · Куратор: ${mentorName}` : ''}
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+      </Pressable>
+      {open ? (
+        <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
+          {staffMode ? (
+            <View style={ui.wrap}>
+              {(Object.keys(CHAT_STATUS_LABELS) as ThreadState['status'][]).map((st) => (
+                <FilterChip key={st} label={CHAT_STATUS_LABELS[st]} selected={thread?.status === st} onPress={() => save({ status: st })} testID={`chat-status-${st}`} />
+              ))}
+            </View>
+          ) : null}
+          <View style={ui.wrap}>
+            {CHAT_CATEGORIES.map((c) => (
+              <FilterChip
+                key={c.id}
+                label={c.ru}
+                selected={shownCategory === c.id}
+                onPress={() => (staffMode ? save({ category: c.id }) : (onCategory(category === c.id ? null : c.id), setOpen(false)))}
+                testID={`chat-category-${c.id}`}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function ChatView({
+  studentId,
+  staffMode = false,
+  intro,
+  mentorName,
+}: {
+  studentId: string;
+  staffMode?: boolean;
+  intro?: string;
+  mentorName?: string | null;
+}) {
   const insets = useSafeAreaInsets();
   const notifications = useNotifications();
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
@@ -74,14 +160,26 @@ export function ChatView({ studentId, staffMode = false, intro }: { studentId: s
   const [file, setFile] = useState<PickedFile | null>(null);
   const [showAttach, setShowAttach] = useState(false);
   const [sending, setSending] = useState(false);
+  const [thread, setThread] = useState<ThreadState | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   const read = useCallback(() => {
     markChatRead(staffMode ? studentId : null).then(notifications.refresh);
   }, [staffMode, studentId, notifications.refresh]);
 
+  const refreshThread = useCallback(() => {
+    loadThread(studentId)
+      .then((t) => {
+        setThread(t);
+        if (!staffMode) setCategory((c) => c ?? t?.category ?? null);
+      })
+      .catch(() => {});
+  }, [studentId, staffMode]);
+
   useEffect(() => {
     let alive = true;
+    refreshThread();
     loadMessages(studentId)
       .then((m) => alive && setMessages(m))
       .catch((e: Error) => alive && setError(e.message));
@@ -89,12 +187,13 @@ export function ChatView({ studentId, staffMode = false, intro }: { studentId: s
     const unsubscribe = subscribeMessages(studentId, (m) => {
       setMessages((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
       if (m.from_staff !== staffMode) read();
+      refreshThread();
     });
     return () => {
       alive = false;
       unsubscribe();
     };
-  }, [studentId, staffMode, read]);
+  }, [studentId, staffMode, read, refreshThread]);
 
   const choose = async (source: PickSource) => {
     setShowAttach(false);
@@ -110,8 +209,9 @@ export function ChatView({ studentId, staffMode = false, intro }: { studentId: s
     if (!text.trim() && !file) return;
     setSending(true);
     try {
-      const m = await sendMessage(studentId, text, file);
+      const m = await sendMessage(studentId, text, file, staffMode ? null : category);
       setMessages((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
+      refreshThread();
       setText('');
       setFile(null);
     } catch (e) {
@@ -129,6 +229,15 @@ export function ChatView({ studentId, staffMode = false, intro }: { studentId: s
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top + 52}>
+      <ThreadBar
+        studentId={studentId}
+        staffMode={staffMode}
+        thread={thread}
+        category={category}
+        onCategory={setCategory}
+        onChanged={refreshThread}
+        mentorName={mentorName}
+      />
       <FlatList
         ref={listRef}
         data={messages}
@@ -202,6 +311,10 @@ export function ChatView({ studentId, staffMode = false, intro }: { studentId: s
 }
 
 const styles = StyleSheet.create({
+  bar: { backgroundColor: colors.background, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  barHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36 },
+  status: { borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
+  statusText: { ...font.caption },
   intro: { textAlign: 'center', marginBottom: spacing.md },
   day: { ...font.caption, color: colors.textMuted, textAlign: 'center', marginVertical: spacing.sm, textTransform: 'uppercase' },
   bubbleRow: { flexDirection: 'row' },

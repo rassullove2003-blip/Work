@@ -105,7 +105,7 @@ export interface Deadline {
   source_url: string | null;
 }
 
-export type StaffRole = 'admin' | 'curator';
+export type StaffRole = 'super_admin' | 'admin' | 'curator' | 'content_manager';
 
 export type RequirementType = 'language' | 'diploma' | 'exam' | 'document' | 'other';
 

@@ -68,7 +68,7 @@ function StaffDocuments() {
 
 export default function StaffDocumentsRoute() {
   return (
-    <StaffGuard title="Документы студентов">
+    <StaffGuard title="Документы студентов" students>
       <StaffDocuments />
     </StaffGuard>
   );

@@ -31,7 +31,7 @@ import { colors, font, radius, spacing } from '../../theme';
 export default function ApplicationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useAuth();
-  const { isStaff } = useStaff();
+  const { canSeeStudents } = useStaff();
   const catalog = useCatalog();
   const [data, setData] = useState<{ app: Application; tasks: ApplicationTask[]; events: ApplicationEvent[] } | null | undefined>(undefined);
   const [student, setStudent] = useState<StaffApplicationRow | null>(null);
@@ -68,7 +68,7 @@ export default function ApplicationScreen() {
   );
 
   const isOwner = data?.app.user_id === userId;
-  const staffMode = isStaff && !isOwner;
+  const staffMode = canSeeStudents && !isOwner;
 
   useFocusEffect(
     useCallback(() => {

@@ -129,7 +129,7 @@ function Reviews() {
 
 export default function ReviewsRoute() {
   return (
-    <StaffGuard title="Ежемесячные проверки">
+    <StaffGuard title="Ежемесячные проверки" students>
       <Reviews />
     </StaffGuard>
   );

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { normalize } from '@uniitalia/shared';
+import { CHAT_CATEGORY_LABELS, CHAT_STATUS_LABELS, normalize } from '@uniitalia/shared';
+import { useAuth } from '../../lib/auth';
 import { staffChats, type StaffChatRow } from '../../lib/chat';
 import { supabase } from '../../lib/supabase';
 import { StaffGuard } from '../../components/admin/EditScreen';
@@ -15,7 +16,8 @@ function StaffChats() {
   const [rows, setRows] = useState<StaffChatRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'unread' | 'open' | 'mine'>('all');
+  const { userId } = useAuth();
 
   const load = useCallback(() => {
     staffChats()
@@ -43,11 +45,15 @@ function StaffChats() {
   const list = useMemo(
     () =>
       (rows ?? [])
-        .filter((r) => !onlyUnread || r.unread)
+        .filter((r) =>
+          filter === 'unread' ? r.unread : filter === 'open' ? r.status !== 'resolved' : filter === 'mine' ? r.mentor_id === userId : true,
+        )
         .filter((r) => !q || normalize(`${r.full_name ?? ''} ${r.email}`).includes(normalize(q))),
-    [rows, q, onlyUnread],
+    [rows, q, filter, userId],
   );
   const unreadCount = (rows ?? []).filter((r) => r.unread).length;
+  const openCount = (rows ?? []).filter((r) => r.status !== 'resolved').length;
+  const mineCount = (rows ?? []).filter((r) => r.mentor_id === userId).length;
 
   return (
     <View style={ui.screen}>
@@ -64,11 +70,13 @@ function StaffChats() {
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
           ListHeaderComponent={
             <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
-              <Notice text="Каждый студент пишет в общий чат кураторов. Ответить может любой куратор — студент увидит ответ сразу." />
+              <Notice text="Если студенту назначен куратор, уведомления о его сообщениях получает только этот куратор. Ответить может любой сотрудник. Статус обращения меняется в чате." />
               <SearchInput placeholder="Имя или почта" value={q} onChangeText={setQ} onClear={() => setQ('')} />
-              <View style={ui.row}>
-                <FilterChip label="Все" selected={!onlyUnread} onPress={() => setOnlyUnread(false)} />
-                <FilterChip label={`Без ответа (${unreadCount})`} selected={onlyUnread} onPress={() => setOnlyUnread(true)} />
+              <View style={ui.wrap}>
+                <FilterChip label="Все" selected={filter === 'all'} onPress={() => setFilter('all')} />
+                <FilterChip label={`Без ответа (${unreadCount})`} selected={filter === 'unread'} onPress={() => setFilter('unread')} />
+                <FilterChip label={`Не решены (${openCount})`} selected={filter === 'open'} onPress={() => setFilter('open')} />
+                <FilterChip label={`Мои студенты (${mineCount})`} selected={filter === 'mine'} onPress={() => setFilter('mine')} />
               </View>
             </View>
           }
@@ -91,8 +99,13 @@ function StaffChats() {
                   <Text style={styles.time}>{when(item.last_message_at)}</Text>
                 </View>
                 {item.full_name ? <Text style={styles.time}>{item.email}</Text> : null}
+                <Text style={styles.time} numberOfLines={1}>
+                  {[CHAT_STATUS_LABELS[item.status], item.category ? CHAT_CATEGORY_LABELS[item.category] : null, item.mentor_name ? `куратор: ${item.mentor_name}` : 'куратор не назначен']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
                 <Text style={ui.muted} numberOfLines={2}>
-                  {item.last_from_staff ? 'Вы: ' : ''}
+                  {item.last_from_staff ? 'Куратор: ' : ''}
                   {item.last_message_preview}
                 </Text>
               </View>
@@ -107,7 +120,7 @@ function StaffChats() {
 
 export default function StaffChatsRoute() {
   return (
-    <StaffGuard title="Чаты со студентами">
+    <StaffGuard title="Чаты со студентами" students>
       <StaffChats />
     </StaffGuard>
   );

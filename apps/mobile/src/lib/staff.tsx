@@ -7,11 +7,16 @@ interface StaffState {
   /** null — студент (или гость). */
   role: StaffRole | null;
   loading: boolean;
+  /** Любой сотрудник: доступ к панели управления и каталогу. */
   isStaff: boolean;
+  /** Видит данные студентов: чаты, документы, заявки, CRM (не контент-менеджер). */
+  canSeeStudents: boolean;
+  /** Администратор или супер-администратор. */
   isAdmin: boolean;
+  isSuperAdmin: boolean;
 }
 
-const StaffContext = createContext<StaffState>({ role: null, loading: false, isStaff: false, isAdmin: false });
+const StaffContext = createContext<StaffState>({ role: null, loading: false, isStaff: false, canSeeStudents: false, isAdmin: false, isSuperAdmin: false });
 
 /**
  * Роль текущего пользователя. Только для отображения интерфейса:
@@ -42,7 +47,16 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
   const loading = Boolean(supabase && userId && loaded?.userId !== userId);
 
   return (
-    <StaffContext.Provider value={{ role, loading, isStaff: role !== null, isAdmin: role === 'admin' }}>
+    <StaffContext.Provider
+      value={{
+        role,
+        loading,
+        isStaff: role !== null,
+        canSeeStudents: role === 'super_admin' || role === 'admin' || role === 'curator',
+        isAdmin: role === 'super_admin' || role === 'admin',
+        isSuperAdmin: role === 'super_admin',
+      }}
+    >
       {children}
     </StaffContext.Provider>
   );

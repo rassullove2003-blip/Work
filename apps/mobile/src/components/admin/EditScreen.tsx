@@ -23,14 +23,30 @@ export function dbErrorRu(message: string): string {
 }
 
 /** Показывает содержимое только сотрудникам (по необходимости — только администратору). */
-export function StaffGuard({ adminOnly = false, title, children }: { adminOnly?: boolean; title: string; children: React.ReactNode }) {
-  const { isStaff, isAdmin, loading } = useStaff();
+export function StaffGuard({
+  adminOnly = false,
+  students = false,
+  title,
+  children,
+}: {
+  adminOnly?: boolean;
+  /** Раздел с данными студентов — недоступен контент-менеджеру. */
+  students?: boolean;
+  title: string;
+  children: React.ReactNode;
+}) {
+  const { isStaff, isAdmin, canSeeStudents, loading } = useStaff();
   if (loading) return <LoadingState />;
-  if (!isStaff || (adminOnly && !isAdmin)) {
+  if (!isStaff || (adminOnly && !isAdmin) || (students && !canSeeStudents)) {
+    const text = adminOnly
+      ? 'Раздел доступен только администратору.'
+      : students && isStaff
+        ? 'Данные студентов доступны кураторам и администраторам.'
+        : 'Раздел доступен только сотрудникам UNIGO.';
     return (
       <View style={ui.screen}>
         <ScreenHeader title={title} back />
-        <EmptyState icon="lock-closed-outline" title="Нет доступа" text={adminOnly ? 'Раздел доступен только администратору.' : 'Раздел доступен только сотрудникам UNIGO.'} />
+        <EmptyState icon="lock-closed-outline" title="Нет доступа" text={text} />
       </View>
     );
   }

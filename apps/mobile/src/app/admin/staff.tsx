@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { ROLE_LABELS, type StaffRole } from '@uniitalia/shared';
+import { ROLE_HINTS, ROLE_LABELS, type StaffRole } from '@uniitalia/shared';
+import { useStaff } from '../../lib/staff';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { confirmAction, notify } from '../../lib/links';
@@ -13,6 +14,9 @@ type RoleChoice = StaffRole | 'student';
 
 function StaffList() {
   const { userId } = useAuth();
+  const { isSuperAdmin } = useStaff();
+  // Администратор назначает кураторов и контент-менеджеров; администраторов — только супер-администратор.
+  const choices: RoleChoice[] = isSuperAdmin ? ['student', 'curator', 'content_manager', 'admin', 'super_admin'] : ['student', 'curator', 'content_manager'];
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +66,14 @@ function StaffList() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
-              <Notice text="Куратор редактирует каталог и (скоро) отвечает студентам в чатах. Администратор дополнительно удаляет записи и управляет сотрудниками. Чтобы назначить сотрудника, он сначала регистрируется в приложении." />
+              <View style={[ui.card, { gap: spacing.xs }]}>
+                {(Object.keys(ROLE_HINTS) as StaffRole[]).map((r) => (
+                  <Text key={r} style={ui.muted}>
+                    <Text style={{ fontWeight: '700', color: colors.text }}>{ROLE_LABELS[r]}</Text> — {ROLE_HINTS[r]}
+                  </Text>
+                ))}
+              </View>
+              <Notice text="Чтобы назначить сотрудника, он сначала регистрируется в приложении. Куратора конкретному студенту назначают в разделе «Студенты (CRM)»." />
               <SearchInput placeholder="Email или имя" value={q} onChangeText={setQ} onClear={() => setQ('')} autoCapitalize="none" />
             </View>
           }
@@ -70,16 +81,21 @@ function StaffList() {
           renderItem={({ item }) => {
             const me = item.user_id === userId;
             const current: RoleChoice = item.role ?? 'student';
+            const locked = me || (!isSuperAdmin && (current === 'admin' || current === 'super_admin'));
             return (
               <View style={styles.card}>
                 <Text style={styles.email}>{item.email}</Text>
                 {item.full_name ? <Text style={ui.muted}>{item.full_name}</Text> : null}
                 <View style={[ui.wrap, { marginTop: spacing.sm }]}>
-                  {(['student', 'curator', 'admin'] as RoleChoice[]).map((r) => (
-                    <FilterChip key={r} label={ROLE_LABELS[r]} selected={current === r} onPress={me ? undefined : () => setRole(item, r)} />
+                  {(locked ? [current] : choices).map((r) => (
+                    <FilterChip key={r} label={ROLE_LABELS[r]} selected={current === r} onPress={locked ? undefined : () => setRole(item, r)} />
                   ))}
                 </View>
-                {me ? <Text style={[ui.muted, { marginTop: spacing.xs }]}>Это вы — свою роль изменить нельзя.</Text> : null}
+                {me ? (
+                  <Text style={[ui.muted, { marginTop: spacing.xs }]}>Это вы — свою роль изменить нельзя.</Text>
+                ) : locked ? (
+                  <Text style={[ui.muted, { marginTop: spacing.xs }]}>Роль администратора меняет только супер-администратор.</Text>
+                ) : null}
               </View>
             );
           }}

@@ -87,7 +87,7 @@ export default function DocumentsScreen() {
   const { student } = useLocalSearchParams<{ student?: string }>();
   const auth = useAuth();
   const staff = useStaff();
-  const staffMode = !!student && student !== auth.userId && staff.isStaff;
+  const staffMode = !!student && student !== auth.userId && staff.canSeeStudents;
   const ownerId = staffMode ? String(student) : auth.userId;
   const [docs, setDocs] = useState<StudentDocument[] | null>(null);
   const [error, setError] = useState<string | null>(null);

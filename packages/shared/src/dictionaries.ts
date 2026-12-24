@@ -211,10 +211,47 @@ export const APPLICANT_CATEGORIES: Record<import('./types').ApplicantCategory, s
   non_eu_abroad: 'Non-EU, проживающие за рубежом',
 };
 
-export const ROLE_LABELS: Record<'admin' | 'curator' | 'student', string> = {
+export const ROLE_LABELS: Record<'super_admin' | 'admin' | 'curator' | 'content_manager' | 'student', string> = {
+  super_admin: 'Супер-администратор',
   admin: 'Администратор',
-  curator: 'Куратор',
+  curator: 'Куратор (наставник)',
+  content_manager: 'Контент-менеджер',
   student: 'Студент',
+};
+
+/** Что может каждая роль — подсказка в разделе «Сотрудники». */
+export const ROLE_HINTS: Record<'super_admin' | 'admin' | 'curator' | 'content_manager', string> = {
+  super_admin: 'Всё, включая назначение администраторов.',
+  admin: 'Всё, кроме назначения администраторов: студенты, кураторы, оплата, удаление записей.',
+  curator: 'Свои и все студенты, чаты, документы, заявки, каталог.',
+  content_manager: 'Только каталог и контент (вузы, программы, страны, стипендии). Данные студентов не видит.',
+};
+
+/** Категории вопросов в чате с куратором (ТЗ, раздел 13). */
+export const CHAT_CATEGORIES: { id: string; ru: string }[] = [
+  { id: 'admission', ru: 'Поступление' },
+  { id: 'documents', ru: 'Документы' },
+  { id: 'scholarships', ru: 'Стипендии' },
+  { id: 'exams', ru: 'Вступительные экзамены' },
+  { id: 'visa', ru: 'Виза' },
+  { id: 'housing', ru: 'Проживание' },
+  { id: 'payment', ru: 'Оплата' },
+  { id: 'other', ru: 'Другие вопросы' },
+];
+export const CHAT_CATEGORY_LABELS: Record<string, string> = Object.fromEntries(CHAT_CATEGORIES.map((c) => [c.id, c.ru]));
+
+export const CHAT_STATUS_LABELS: Record<string, string> = {
+  open: 'Ждёт ответа',
+  in_progress: 'В работе',
+  resolved: 'Решено',
+};
+
+export const SCHOLARSHIP_STATUS_LABELS: Record<string, string> = {
+  not_needed: 'Не нужна',
+  searching: 'Подбираем',
+  applied: 'Подана',
+  awarded: 'Получена',
+  rejected: 'Отказ',
 };
 
 /** Типы требований и их подписи — в порядке показа на странице программы. */

@@ -78,7 +78,7 @@ function StaffApplications() {
 
 export default function StaffApplicationsRoute() {
   return (
-    <StaffGuard title="Заявки студентов">
+    <StaffGuard title="Заявки студентов" students>
       <StaffApplications />
     </StaffGuard>
   );
