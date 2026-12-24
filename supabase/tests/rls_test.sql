@@ -321,6 +321,72 @@ select pg_temp.check((select count(*) from public.notifications where user_id = 
 update public.app_settings set value = 'false' where key = 'enforce_plans';
 update public.plans set curator_messages_per_month = 5 where id = 'plus';
 
+-- Этап 5: роли, CRM, назначение куратора, обращения в чате -------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000005a', 'super@test.local', '{"full_name":"Супер Админ"}'),
+  ('00000000-0000-0000-0000-0000000000cc', 'content@test.local', '{}');
+insert into public.admin_users (user_id, role) values
+  ('00000000-0000-0000-0000-00000000005a', 'super_admin'),
+  ('00000000-0000-0000-0000-0000000000cc', 'content_manager');
+update public.student_profiles set full_name = 'Куратор Анна' where user_id = '00000000-0000-0000-0000-0000000000ed';
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000cc');
+do $$ declare n int; begin
+  update public.universities set address = address where slug = 'unibo';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: контент-менеджер не может править каталог'; end if;
+  raise notice 'ok  контент-менеджер правит каталог';
+end $$;
+select pg_temp.check((select count(*) from public.country_sections where country_code = 'ZZ') = 1, 'контент-менеджер видит черновики');
+select pg_temp.check((select count(*) from public.student_profiles where user_id <> auth.uid()) = 0 and (select count(*) from public.chat_messages) = 0
+  and (select count(*) from public.student_documents) = 0 and (select count(*) from public.student_crm) = 0, 'контент-менеджер не видит данные студентов');
+select pg_temp.expect_error($$select * from public.staff_students()$$, 'контент-менеджер не открывает CRM студентов');
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.expect_error($$insert into public.admin_users (user_id, role) values ('00000000-0000-0000-0000-00000000000b', 'admin')$$, 'администратор не назначает администраторов');
+select pg_temp.expect_error($$delete from public.admin_users where user_id = '00000000-0000-0000-0000-00000000005a' returning 1/0$$, 'администратор не снимает супер-администратора');
+select pg_temp.check((select count(*) from public.admin_users where user_id = '00000000-0000-0000-0000-00000000005a') = 1, 'супер-администратор на месте');
+select pg_temp.check(public.admin_assign_mentor(array['00000000-0000-0000-0000-00000000000b'::uuid], '00000000-0000-0000-0000-0000000000ed') = 1, 'администратор назначает куратора студенту');
+select pg_temp.expect_error($$select public.admin_assign_mentor(array['00000000-0000-0000-0000-00000000000b'::uuid], '00000000-0000-0000-0000-0000000000cc')$$, 'контент-менеджер не может быть куратором студента');
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ed');
+select pg_temp.expect_error($$update public.student_crm set mentor_id = '00000000-0000-0000-0000-0000000000ad' where student_id = '00000000-0000-0000-0000-00000000000b'$$, 'куратор не переназначает студентов');
+update public.student_crm set next_action = 'Загрузить IELTS', next_action_due = current_date + 7, scholarship_status = 'searching'
+  where student_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select next_action from public.staff_students() where user_id = '00000000-0000-0000-0000-00000000000b') = 'Загрузить IELTS'
+  and (select mentor_name from public.staff_students() where user_id = '00000000-0000-0000-0000-00000000000b') = 'Куратор Анна', 'CRM: куратор, следующее действие');
+select pg_temp.check((select count(*) from public.staff_students() where email like '%admin%' or email like 'editor%') = 0, 'в CRM только студенты');
+select pg_temp.check((public.staff_dashboard() ->> 'my_students')::int = 1, 'сводка: мои студенты');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((public.my_mentor() ->> 'name') = 'Куратор Анна', 'студент видит своего куратора');
+select pg_temp.check((select count(*) from public.student_crm) = 0, 'студент не видит заметки CRM');
+select pg_temp.check((select count(*) from public.notifications where title = 'Вам назначен куратор') = 1, 'студент получает уведомление о кураторе');
+insert into public.chat_messages (student_id, body, category) values (auth.uid(), 'Вопрос про визу', 'visa');
+select pg_temp.check((select status from public.chat_threads) = 'open' and (select category from public.chat_threads) = 'visa', 'обращение: категория и статус «открыто»');
+select pg_temp.expect_error($$insert into public.chat_messages (student_id, body, category) values (auth.uid(), 'x', 'hack')$$, 'неизвестная категория отклоняется');
+select pg_temp.expect_error($$select public.staff_set_chat(auth.uid(), 'resolved')$$, 'студент не закрывает обращение сам');
+
+reset role;
+select pg_temp.check((select count(*) from public.notifications where title like 'Сообщение от студента%' and user_id = '00000000-0000-0000-0000-0000000000ed') >= 1
+  and (select count(*) from public.notifications where title like 'Сообщение от студента%' and created_at > now() - interval '1 minute'
+       and user_id in ('00000000-0000-0000-0000-0000000000ad', '00000000-0000-0000-0000-0000000000cc', '00000000-0000-0000-0000-00000000005a')
+       and body = 'Вопрос про визу') = 0, 'сообщение студента уходит только его куратору');
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ed');
+insert into public.chat_messages (student_id, body) values ('00000000-0000-0000-0000-00000000000b', 'Ответ куратора');
+select pg_temp.check((select status from public.staff_chats() where student_id = '00000000-0000-0000-0000-00000000000b') = 'in_progress', 'ответ куратора: обращение в работе');
+select public.staff_set_chat('00000000-0000-0000-0000-00000000000b', 'resolved');
+select pg_temp.check((select status from public.staff_chats() where student_id = '00000000-0000-0000-0000-00000000000b') = 'resolved', 'куратор закрывает обращение');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000005a');
+insert into public.admin_users (user_id, role) values ('00000000-0000-0000-0000-00000000000a', 'admin');
+select pg_temp.check((select role::text from public.admin_users where user_id = '00000000-0000-0000-0000-00000000000a') = 'admin', 'супер-администратор назначает администратора');
+delete from public.admin_users where user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.expect_error($$delete from public.admin_users where user_id = '00000000-0000-0000-0000-00000000005a'$$, 'нельзя удалить последнего супер-администратора');
+reset role;
+
 -- Удаление аккаунта каскадно удаляет личные данные
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.delete_my_account();
