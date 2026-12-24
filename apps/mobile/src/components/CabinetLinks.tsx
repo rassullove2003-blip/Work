@@ -49,6 +49,7 @@ export function CabinetLinks() {
       <MenuRow icon="alarm-outline" title="Напоминания о сроках" text="Дедлайны, о которых мы напомним" href="/reminders" testID="open-reminders" />
       <MenuRow icon="clipboard-outline" title="Ежемесячная проверка" text="Отчёт куратора по документам (Pro, Max)" href="/reviews" testID="open-reviews" />
       <MenuRow icon="star-outline" title="UNIGO Max" text="Индивидуальное сопровождение" href="/max" testID="open-max" />
+      <MenuRow icon="school-outline" title="Подготовка к IELTS, TOEFL, CEnT-S" text="Запись на занятия с куратором" href="/test-prep" testID="open-test-prep" />
       <MenuRow icon="people-outline" title="Помощь с поступлением" text="Заявка на консультацию" href="/help" testID="open-help" />
       <MenuRow icon="notifications-outline" title="Уведомления" count={n.unread} href="/notifications" testID="open-notifications" />
     </View>

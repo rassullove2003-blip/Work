@@ -157,8 +157,9 @@ export function filterUniversities(list: University[], f: UniversityFilters): Un
     .sort((a, b) => Number(b.featured) - Number(a.featured) || a.official_name.localeCompare(b.official_name));
 }
 
-export function filterScholarships(list: Scholarship[], query: string, region: string | null): Scholarship[] {
+export function filterScholarships(list: Scholarship[], query: string, region: string | null, country: string | null = null): Scholarship[] {
   return list
+    .filter((s) => !country || (s.country_code ?? 'IT') === country)
     .filter((s) => !region || s.region === region)
     .filter((s) => !query || matchesQuery(normalize(`${s.organization} ${s.name_ru} ${regionTokens(s.region).join(' ')}`), query))
     .sort((a, b) => a.name_ru.localeCompare(b.name_ru, 'ru'));

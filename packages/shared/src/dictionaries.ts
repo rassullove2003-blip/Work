@@ -225,3 +225,15 @@ export const REQUIREMENT_TYPES: Record<import('./types').RequirementType, string
   document: 'Документы',
   other: 'Другое',
 };
+
+/** Уровни обучения, на которые даётся стипендия или грант. */
+export const SCHOLARSHIP_LEVELS: Record<string, string> = {
+  bachelor: 'Бакалавриат',
+  master: 'Магистратура',
+  phd: 'PhD',
+  short: 'Семестр по обмену',
+};
+
+export function scholarshipLevelNames(levels: string[] | undefined): string[] {
+  return (levels ?? []).map((l) => SCHOLARSHIP_LEVELS[l] ?? l);
+}

@@ -31,6 +31,9 @@ export const SECTION_LABELS: Record<string, string> = {
   documents: 'Документы',
   calendar: 'Академический календарь',
   sources: 'Официальные источники информации',
+  degree_bachelor: 'Поступление: бакалавриат',
+  degree_master: 'Поступление: магистратура',
+  degree_phd: 'Поступление: PhD',
 };
 
 /** Порядок и иконки разделов страницы страны. */
@@ -48,6 +51,9 @@ export const SECTION_ORDER: { key: string; icon: string }[] = [
   { key: 'documents', icon: 'document-text-outline' },
   { key: 'calendar', icon: 'calendar-outline' },
   { key: 'sources', icon: 'link-outline' },
+  { key: 'degree_bachelor', icon: 'school-outline' },
+  { key: 'degree_master', icon: 'school-outline' },
+  { key: 'degree_phd', icon: 'flask-outline' },
 ];
 
 const fallback: CountryRow[] = COUNTRIES.map((c) => ({ ...c, catalog_ready: c.status === 'active', summary_ru: null }));

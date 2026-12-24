@@ -14,3 +14,4 @@ export * from './legal';
 export * from './countries';
 export * from './profile';
 export * from './billing';
+export * from './testPrep';

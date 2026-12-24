@@ -78,6 +78,10 @@ export interface Scholarship extends VerificationMeta {
   description_ru: string | null;
   university_ids: string[];
   is_demo: boolean;
+  /** Страна (ISO). Старые записи без поля — Италия. */
+  country_code?: string;
+  /** Уровни: bachelor, master, phd, short. */
+  levels?: string[];
 }
 
 export interface ProgramWithUniversity extends Program {

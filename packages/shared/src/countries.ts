@@ -21,8 +21,17 @@ export const COUNTRIES: CountryInfo[] = [
   { code: 'PT', ru: 'Португалия', en: 'Portugal', flag: '🇵🇹', status: 'soon' },
   { code: 'LV', ru: 'Латвия', en: 'Latvia', flag: '🇱🇻', status: 'soon' },
   { code: 'LT', ru: 'Литва', en: 'Lithuania', flag: '🇱🇹', status: 'soon' },
+  { code: 'PL', ru: 'Польша', en: 'Poland', flag: '🇵🇱', status: 'soon' },
 ];
 
 export function countryByCode(code: string): CountryInfo | undefined {
   return COUNTRIES.find((c) => c.code === code.toUpperCase());
+}
+
+/** Подпись места для карточки стипендии: регион Италии или страна с флагом. */
+export function scholarshipPlace(s: { country_code?: string; region: string }, regionRu: (id: string) => string): string {
+  const code = (s.country_code ?? 'IT').toUpperCase();
+  if (code === 'IT' && s.region !== 'national') return regionRu(s.region);
+  const c = countryByCode(code);
+  return c ? `${c.flag} ${c.ru}` : code;
 }

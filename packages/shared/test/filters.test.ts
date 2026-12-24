@@ -81,3 +81,12 @@ test('formatting', () => {
   assert.equal(formatDuration({ duration_years: 3, ects: 180 }), '3 года · 180 ECTS');
   assert.equal(formatDuration({ duration_years: 6, ects: 360 }), '6 лет · 360 ECTS');
 });
+
+test('scholarship filter by country', () => {
+  const list = [
+    { ...seedScholarships[0], slug: 'pl-x', country_code: 'PL', region: 'national' },
+    ...seedScholarships,
+  ];
+  assert.deepEqual(filterScholarships(list, '', null, 'PL').map((s) => s.slug), ['pl-x']);
+  assert.equal(filterScholarships(list, '', null, 'IT').length, seedScholarships.length);
+});
