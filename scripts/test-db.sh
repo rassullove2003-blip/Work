@@ -19,3 +19,7 @@ PSQL=(psql -h "$TMP" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
 for f in "$ROOT"/supabase/migrations/*.sql; do echo "→ миграция $(basename "$f")"; "${PSQL[@]}" -f "$f"; done
 echo "→ seed.sql"; "${PSQL[@]}" -f "$ROOT/supabase/seed.sql"
 echo "→ проверки RLS"; "${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/rls_test.sql" 2>&1 | sed 's/^psql:.*NOTICE:  //'
+# Оптимизация RLS: auth.uid() в политиках должен вычисляться один раз на запрос.
+LEFT="$("${PSQL[@]}" -At -c "select count(*) from pg_policies where schemaname='public' and (replace(coalesce(qual,''),'( SELECT auth.uid() AS uid)','') like '%auth.uid()%' or replace(coalesce(with_check,''),'( SELECT auth.uid() AS uid)','') like '%auth.uid()%')")"
+if [ "$LEFT" != "0" ]; then echo "FAIL: политик с auth.uid() без select: $LEFT"; exit 1; fi
+echo "ok  политики RLS оптимизированы"
