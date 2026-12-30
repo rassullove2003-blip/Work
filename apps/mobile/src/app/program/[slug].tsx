@@ -43,7 +43,7 @@ export default function ProgramScreen() {
 
   return (
     <View style={ui.screen}>
-      <ScreenHeader title={LEVELS[p.level].ru} back right={<FavoriteButton kind="program" id={p.id} label={p.title_original} />} />
+      <ScreenHeader title={LEVELS[p.level].ru} back right={<FavoriteButton kind="program" id={p.id} label={p.title_original} inHeader />} />
       <ScrollView contentContainerStyle={ui.content}>
         <View style={[ui.card, { gap: spacing.sm }]}>
           <Text style={ui.h2} accessibilityRole="header">

@@ -310,7 +310,7 @@ export default function HomeScreen() {
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  c.status === "soon" ? `${c.ru}, раздел готовится` : c.ru
+                  c.status === "soon" ? `${c.ru}: гид по поступлению; каталог вузов готовится` : c.ru
                 }
                 testID={`country-${c.code}`}
               >
@@ -319,7 +319,7 @@ export default function HomeScreen() {
                   {c.ru}
                 </Text>
                 {c.status === "soon" ? (
-                  <Text style={styles.soon}>скоро</Text>
+                  <Text style={styles.soon}>вузы скоро</Text>
                 ) : null}
               </Pressable>
             ))}

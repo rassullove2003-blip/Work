@@ -99,10 +99,13 @@ export function FavoriteButton({
   kind,
   id,
   label,
+  inHeader = false,
 }: {
   kind: "university" | "program";
   id: string;
   label: string;
+  /** В шапке экрана — без отрицательных отступов карточки (не выходит за край). */
+  inHeader?: boolean;
 }) {
   const fav = useFavorites();
   const active =
@@ -113,7 +116,7 @@ export function FavoriteButton({
         kind === "university" ? fav.toggleUniversity(id) : fav.toggleProgram(id)
       }
       hitSlop={6}
-      style={styles.favBtn}
+      style={[styles.favBtn, inHeader && { marginRight: 0, marginTop: 0 }]}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={

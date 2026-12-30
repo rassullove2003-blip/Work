@@ -1,3 +1,4 @@
+import { Platform, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -36,11 +37,15 @@ export default function RootLayout() {
             <CompareProvider>
               <StatusBar style="dark" />
               <PushRegistrar />
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="filters" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
-              </Stack>
+              <View style={styles.page}>
+                <View style={styles.column}>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="filters" options={{ presentation: 'modal' }} />
+                    <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
+                  </Stack>
+                </View>
+              </View>
             </CompareProvider>
             </FiltersProvider>
           </FavoritesProvider>
@@ -52,3 +57,13 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+/** На широком экране (сайт на компьютере) приложение — колонка по центру, чтобы строки не растягивались. */
+const MAX_WIDTH = 1080;
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.surface },
+  column:
+    Platform.OS === 'web'
+      ? { flex: 1, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', overflow: 'hidden' }
+      : { flex: 1 },
+});

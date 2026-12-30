@@ -162,6 +162,9 @@ export default function ProfileScreen() {
 
       <Section title={s.profile.aboutData}>
         <Notice text={s.profile.aboutDataText} />
+        <View style={{ marginTop: spacing.md }}>
+          <Button title="Политика конфиденциальности" variant="ghost" icon="shield-checkmark-outline" onPress={() => router.push('/privacy' as never)} testID="privacy-link" />
+        </View>
         <Text style={[ui.muted, { marginTop: spacing.md }]}>Версия {Constants.expoConfig?.version ?? '—'}</Text>
       </Section>
     </ScrollView>

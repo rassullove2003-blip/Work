@@ -38,7 +38,7 @@ export default function UniversityScreen() {
 
   return (
     <View style={ui.screen}>
-      <ScreenHeader title={title} back right={<FavoriteButton kind="university" id={u.id} label={title} />} />
+      <ScreenHeader title={title} back right={<FavoriteButton kind="university" id={u.id} label={title} inHeader />} />
       <ScrollView contentContainerStyle={ui.content}>
         {u.image_url ? (
           <Image source={{ uri: u.image_url }} style={styles.photo} resizeMode="cover" accessibilityLabel={`Фото: ${title}`} />

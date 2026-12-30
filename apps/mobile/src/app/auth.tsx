@@ -100,6 +100,15 @@ export default function AuthScreen() {
           loading={busy}
           testID="auth-submit"
         />
+        {mode === 'register' ? (
+          <Text style={[ui.muted, { textAlign: 'center' }]}>
+            Регистрируясь, вы соглашаетесь с{' '}
+            <Text style={{ color: colors.secondary, fontWeight: '600' }} onPress={() => router.push('/privacy' as never)} accessibilityRole="link" testID="auth-privacy">
+              политикой конфиденциальности
+            </Text>
+            .
+          </Text>
+        ) : null}
         {mode === 'login' ? (
           <>
             <Button title={s.auth.forgot} variant="ghost" onPress={() => switchMode('reset')} />

@@ -146,6 +146,13 @@ await step('Глубокая ссылка на несуществующий ву
   await text('Страница не найдена').waitFor();
 });
 
+await step('Политика конфиденциальности открывается из профиля', async () => {
+  await page.goto(`${base}/profile`);
+  await page.getByTestId('privacy-link').click();
+  await text('Редакция от').waitFor();
+  await text('Удалить аккаунт и все данные').waitFor();
+});
+
 await step('Нет горизонтальной прокрутки и ошибок JS', async () => {
   await page.goto(base);
   await text('Популярные университеты').waitFor();
